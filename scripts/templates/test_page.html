@@ -92,6 +92,10 @@ svg{display:block;width:100%;height:auto}
 /* map */
 .map-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
 @media(max-width:860px){.map-wrap{grid-template-columns:1fr}}
+.bus{cursor:pointer}.bus text{font:600 11px "Segoe UI",system-ui,sans-serif;fill:var(--ink)}.bus text.v{font:11px ui-monospace,Consolas,monospace;fill:var(--mut)}
+.bus .sh{fill:var(--surface);stroke:var(--ink);stroke-width:1.6}.bus.sel .sh{stroke:var(--accent);stroke-width:3.5}.bus .hh{fill:var(--teal)}
+.eq{font:15px ui-monospace,Consolas,monospace;background:var(--surface2);border-radius:8px;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14.5px}.kv b{font:600 14px ui-monospace,Consolas,monospace;text-align:right}
 .node{cursor:pointer}.node rect{stroke-width:1.5}
 .node.built rect{fill:var(--good-s);stroke:var(--good)}.node.partial rect{fill:var(--warn-s);stroke:var(--warn)}.node.planned rect{fill:var(--surface2);stroke:var(--mut);stroke-dasharray:5 4}
 .node text{fill:var(--ink);font:600 13px "Segoe UI",system-ui,sans-serif}.node text.s{font:11px "Segoe UI",system-ui,sans-serif;fill:var(--mut)}
@@ -141,8 +145,25 @@ svg{display:block;width:100%;height:auto}
   <div class="score" id="score"></div>
 </div></section>
 
+<section class="slide" id="sg"><div class="inner">
+  <div class="eyebrow">03 · load-flow analysis</div>
+  <h2>The grid underneath: an AC power flow every hour</h2>
+  <p class="sub">The IEEE 14-bus system, solved with Newton–Raphson at every simulated hour. Line colour is thermal loading; the number at each bus is its voltage in per unit. Pick a controller and an hour, or select a bus.</p>
+  <div class="ctl"><div class="seg" id="gpol-seg" role="group" aria-label="Controller"></div></div>
+  <div class="map-wrap">
+    <div class="card"><svg id="grid" viewBox="0 0 640 390" role="img" aria-label="IEEE 14-bus one-line diagram with voltages and branch loadings"></svg>
+      <div class="legend"><span><i style="background:var(--good)"></i>loading below 70 %</span><span><i style="background:var(--warn)"></i>70–100 %</span><span><i style="background:var(--bad)"></i>over rating</span><span>■ slack · ◆ generator bus · ● load bus · dashed = transformer · teal dot = household clusters</span></div>
+      <div class="ctl"><input id="ghour" type="range" min="0" max="23" value="18" aria-label="Hour of day"><span class="num" id="ghourlab" style="min-width:52px"></span></div>
+    </div>
+    <div>
+      <div class="card" id="pf-panel"></div>
+      <div class="card" id="bus-panel" style="margin-top:12px"></div>
+    </div>
+  </div>
+</div></section>
+
 <section class="slide" id="s3"><div class="inner">
-  <div class="eyebrow">03 · live demonstration</div>
+  <div class="eyebrow">04 · live demonstration</div>
   <h2>One evening on the grid, with and without governance</h2>
   <p class="sub">A held-out day replayed through the AC power-flow simulation. Each tile is a cluster of 2,000 homes; the bar is how much flexible load it gives up this hour. A red tile has been pushed past its comfort limit.</p>
   <div class="ctl"><div class="seg" id="pol-seg" role="group" aria-label="Controller"></div></div>
@@ -161,7 +182,7 @@ svg{display:block;width:100%;height:auto}
 </div></section>
 
 <section class="slide" id="s4"><div class="inner">
-  <div class="eyebrow">04 · map of what has been built</div>
+  <div class="eyebrow">05 · map of what has been built</div>
   <h2>The system, piece by piece</h2>
   <p class="sub">Green is built and tested, amber is partly built, dashed is planned for months 7 to 12. Select a block.</p>
   <div class="map-wrap">
@@ -171,7 +192,7 @@ svg{display:block;width:100%;height:auto}
 </div></section>
 
 <section class="slide" id="s5"><div class="inner">
-  <div class="eyebrow">05 · evidence</div>
+  <div class="eyebrow">06 · evidence</div>
   <h2>Does it hold up?</h2>
   <p class="sub">Means over training seeds on 20 held-out days. The dark line is the target where one exists.</p>
   <div class="ctl"><div class="seg" id="m-seg" role="group" aria-label="Metric"></div></div>
@@ -180,13 +201,13 @@ svg{display:block;width:100%;height:auto}
 </div></section>
 
 <section class="slide" id="s6"><div class="inner">
-  <div class="eyebrow">06 · what we learned</div>
+  <div class="eyebrow">07 · what we learned</div>
   <h2>Five findings that were not in the proposal</h2>
   <div class="grid g3" id="findings" style="margin-top:14px"></div>
 </div></section>
 
 <section class="slide" id="s7"><div class="inner">
-  <div class="eyebrow">07 · the next six months</div>
+  <div class="eyebrow">08 · the next six months</div>
   <h2>From a safe, fair controller to a private, explainable, auditable one</h2>
   <div class="road" id="road" style="margin:14px 0"></div>
   <div class="grid g2">
@@ -254,9 +275,42 @@ function drawHomes() {
   $("#readout").innerHTML = `<div><div class="v">${P.peak.toFixed(1)} %</div><div class="l">peak cut today</div></div><div><div class="v" style="color:${P.violHours ? "var(--bad)" : "var(--good)"}">${P.violHours}</div><div class="l">hours with a violation</div></div><div><div class="v">${nv}</div><div class="l">clusters over limit now</div></div>`;
   $("#hourlab").textContent = hour + ":00"; $("#replay-note").textContent = P.note;
 }
-function drawReplay() { seg($("#pol-seg"), D.replay.order.map(k => [k, D.replay.policies[k].label]), pol, k => { pol = k; drawReplay(); }); drawChart(); drawHomes(); }
-$("#hour").oninput = e => { hour = +e.target.value; drawChart(); drawHomes(); };
-$("#play").onclick = () => { if (timer) { clearInterval(timer); timer = null; $("#play").textContent = "▶ Play"; return; } $("#play").textContent = "❚❚ Pause"; hour = 12; timer = setInterval(() => { hour = hour >= 23 ? 12 : hour + 1; $("#hour").value = hour; drawChart(); drawHomes(); }, 800); };
+// ---------- load flow
+let selBus = 13;
+function drawGrid() {
+  seg($("#gpol-seg"), D.replay.order.map(k => [k, D.replay.policies[k].label]), pol, k => { pol = k; drawReplay(); });
+  const G = D.grid, P = D.replay.policies[pol], f = P.pf[hour], svg = $("#grid"); svg.innerHTML = "";
+  const col = v => v > 1 ? css("--bad") : v >= 0.7 ? css("--warn") : css("--good");
+  G.branches.forEach((b, i) => { const A = G.buses[b.f], B = G.buses[b.t], v = f.ld[i]; const ln = sv("line", { x1: A.x, y1: A.y, x2: B.x, y2: B.y, stroke: col(v), "stroke-width": 2 + Math.min(4, v * 4), "stroke-linecap": "round" }); if (b.k === "trafo") ln.setAttribute("stroke-dasharray", "7 5"); ln.appendChild(sv("title", {}, A.name + "–" + B.name + " (" + b.k + "): " + (v * 100).toFixed(0) + " % of rating")); svg.appendChild(ln); });
+  G.buses.forEach((b, i) => { const g = sv("g", { class: "bus" + (i === selBus ? " sel" : ""), tabindex: 0, role: "button", "aria-label": b.name + ", " + f.vm[i].toFixed(3) + " per unit" });
+    if (b.type === "slack") g.appendChild(sv("rect", { x: b.x - 9, y: b.y - 9, width: 18, height: 18, class: "sh" }));
+    else if (b.type === "PV") g.appendChild(sv("rect", { x: b.x - 8, y: b.y - 8, width: 16, height: 16, class: "sh", transform: "rotate(45 " + b.x + " " + b.y + ")" }));
+    else g.appendChild(sv("circle", { cx: b.x, cy: b.y, r: 8, class: "sh" }));
+    if (b.hh.length) g.appendChild(sv("circle", { cx: b.x, cy: b.y, r: 3.5, class: "hh" }));
+    g.appendChild(sv("text", { x: b.x + 13, y: b.y - 4 }, b.name)); g.appendChild(sv("text", { x: b.x + 13, y: b.y + 10, class: "v" }, f.vm[i].toFixed(3)));
+    const pick = () => { selBus = i; drawGrid(); }; g.onclick = pick; g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }; svg.appendChild(g); });
+  const vmin = Math.min(...f.vm), vmax = Math.max(...f.vm), imax = f.ld.indexOf(Math.max(...f.ld)), bm = G.branches[imax];
+  const base = D.replay.policies.none.pf[hour], sg = x => (x >= 0 ? "+" : "") + x.toFixed(2);
+  $("#pf-panel").innerHTML = "<h3>Power flow at " + hour + ":00 · " + P.label + "</h3>"
+    + '<div class="eq">' + f.gen.toFixed(1) + " MW generated = " + f.load.toFixed(1) + " MW load + " + f.loss.toFixed(1) + " MW losses</div>"
+    + '<div class="kv"><span>Newton–Raphson iterations (warm start)</span><b>' + f.it + "</b><span>Slack bus B1 supplies</span><b>" + f.slack.toFixed(1) + " MW</b><span>Residential load</span><b>" + f.res.toFixed(1) + " MW</b>"
+    + "<span>Losses</span><b>" + (f.loss / f.gen * 100).toFixed(2) + " %</b><span>Voltage range</span><b>" + vmin.toFixed(3) + " – " + vmax.toFixed(3) + " pu</b>"
+    + "<span>Most loaded branch</span><b>" + G.buses[bm.f].name + "–" + G.buses[bm.t].name + " · " + (f.ld[imax] * 100).toFixed(0) + " %</b>"
+    + "<span>Versus no control this hour</span><b>" + sg(f.load - base.load) + " MW load · " + sg(f.loss - base.loss) + " MW losses</b></div>"
+    + '<p class="ev">Nominal case check: ' + G.nominal.it + " iterations from a flat start; " + G.nominal.gen + " = " + G.nominal.load + " + " + G.nominal.loss + " MW; mismatch " + G.nominal.mis + " MW. The built-in solver agrees with pandapower to 10⁻⁷ pu. Residential clusters peak at " + G.scale.peak_mw + " MW, " + G.scale.share + " % of system peak.</p>";
+  const b = G.buses[selBus], tname = { slack: "slack (reference) bus", PV: "generator bus, voltage held", PQ: "load bus" }[b.type] || b.type;
+  $("#bus-panel").innerHTML = "<h3>" + b.name + " · " + tname + "</h3>"
+    + '<div class="kv"><span>Nominal voltage</span><b>' + b.kv + " kV</b><span>Voltage now</span><b>" + f.vm[selBus].toFixed(4) + " pu</b><span>Background load (nominal)</span><b>" + b.bg + " MW</b>"
+    + "<span>Household clusters attached</span><b>" + (b.hh.length ? b.hh.length + " (" + b.hh.join(", ") + ")" : "none") + "</b>"
+    + (b.dv != null ? "<span>Voltage change per +5 MW here</span><b>" + b.dv.toFixed(4) + " pu</b><span>Max-loading change per +5 MW here</span><b>" + (b.dl >= 0 ? "+" : "") + b.dl.toFixed(3) + "</b>" : "") + "</div>"
+    + '<p class="ev">' + (b.hh.length ? "Clusters are attached to the electrically weakest load buses first: a +5 MW test at every load bus showed the low-voltage buses B9–B14 react several times more strongly than the 135 kV buses." : "No residential cluster on this bus.") + "</p>";
+  $("#ghourlab").textContent = hour + ":00"; $("#ghour").value = hour;
+}
+$("#ghour").oninput = e => { hour = +e.target.value; $("#hour").value = hour; drawChart(); drawHomes(); drawGrid(); };
+
+function drawReplay() { seg($("#pol-seg"), D.replay.order.map(k => [k, D.replay.policies[k].label]), pol, k => { pol = k; drawReplay(); }); drawChart(); drawHomes(); drawGrid(); }
+$("#hour").oninput = e => { hour = +e.target.value; drawChart(); drawHomes(); drawGrid(); };
+$("#play").onclick = () => { if (timer) { clearInterval(timer); timer = null; $("#play").textContent = "▶ Play"; return; } $("#play").textContent = "❚❚ Pause"; hour = 12; timer = setInterval(() => { hour = hour >= 23 ? 12 : hour + 1; $("#hour").value = hour; drawChart(); drawHomes(); drawGrid(); }, 800); };
 drawReplay();
 
 // ---------- map
