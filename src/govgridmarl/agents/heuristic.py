@@ -57,6 +57,11 @@ class RuleBasedDR(BaseAgent):
         act[(price >= self.mid_price - 1e-9)] = self.mid
         act[(price >= self.peak_price - 1e-9) | (agg >= self.peak_load_frac)] = self.high
         act[burden >= self.budget] = 0
+        if mask is not None:  # comfort shield: fall back to the highest allowed level <= the rule's
+            m = np.asarray(mask, dtype=bool).reshape(act.shape + (-1,))
+            levels = np.arange(m.shape[-1])
+            allowed = m & (levels <= act[..., None])
+            act = np.where(allowed, levels, 0).max(axis=-1).astype(np.int64)
         zeros = np.zeros_like(act, dtype=np.float32)
         out = (act, zeros, zeros)
         return tuple(o[0] for o in out) if squeeze else out

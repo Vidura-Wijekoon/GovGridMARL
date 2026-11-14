@@ -25,6 +25,7 @@ the build copies them next to the output and rewrites the links.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -129,11 +130,15 @@ def build_html(md_path: Path, spec: dict) -> Path:
 
 def build_pandoc(md_path: Path, reference_docx: str | None) -> list[Path]:
     outs = []
-    if shutil.which("pandoc") is None:
+    pandoc = shutil.which("pandoc")
+    if pandoc is None:  # per-user winget install is not on PATH until the next login
+        cand = Path(os.environ.get("LOCALAPPDATA", "")) / "Pandoc" / "pandoc.exe"
+        pandoc = str(cand) if cand.exists() else None
+    if pandoc is None:
         print("pandoc not found: skipping docx/pdf (install pandoc for the Word / PDF targets)")
         return outs
     docx = md_path.with_suffix(".docx")
-    cmd = ["pandoc", str(md_path), "-o", str(docx), "--toc", "--number-sections"]
+    cmd = [pandoc, str(md_path), "-o", str(docx), "--toc", "--number-sections"]
     if reference_docx:
         cmd += ["--reference-doc", reference_docx]
     subprocess.run(cmd, check=True, cwd=md_path.parent)
@@ -142,7 +147,7 @@ def build_pandoc(md_path: Path, reference_docx: str | None) -> list[Path]:
         if shutil.which(engine):
             pdf = md_path.with_suffix(".pdf")
             subprocess.run(
-                ["pandoc", str(md_path), "-o", str(pdf), "--toc", f"--pdf-engine={engine}"],
+                [pandoc, str(md_path), "-o", str(pdf), "--toc", f"--pdf-engine={engine}"],
                 check=False,
                 cwd=md_path.parent,
             )

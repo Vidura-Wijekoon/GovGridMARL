@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GovGridMARL — Stage Explorer</title>
+<style>
+:root{--bg:#f3f4f0;--surface:#fbfbf8;--surface2:#eceee7;--line:#d7dace;--ink:#16202a;--mut:#54606c;
+--blue:#1d4e89;--blue-s:#dbe6f3;--gold:#9a6b00;--gold-s:#f6ead0;--good:#2c7a4b;--good-s:#dcefe3;--warn:#a45a14;--warn-s:#f7e6d4;--bad:#ad3328;--bad-s:#f6dcd8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141a;--surface:#161d25;--surface2:#1d2630;--line:#2a3541;--ink:#e4e9ee;--mut:#9aa6b2;
+--blue:#7aa9e2;--blue-s:#1a2d44;--gold:#e0b84a;--gold-s:#33290f;--good:#5cc488;--good-s:#15301f;--warn:#eb9a52;--warn-s:#36230f;--bad:#ef7a6e;--bad-s:#3a1b18}}
+:root[data-theme="dark"]{--bg:#0f141a;--surface:#161d25;--surface2:#1d2630;--line:#2a3541;--ink:#e4e9ee;--mut:#9aa6b2;
+--blue:#7aa9e2;--blue-s:#1a2d44;--gold:#e0b84a;--gold-s:#33290f;--good:#5cc488;--good-s:#15301f;--warn:#eb9a52;--warn-s:#36230f;--bad:#ef7a6e;--bad-s:#3a1b18}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 72px}
+header .eyebrow{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+h1{font:600 30px/1.2 Georgia,serif;margin:8px 0 6px;text-wrap:balance}
+h2{font:600 21px/1.25 Georgia,serif;margin:0 0 4px}
+.lede,.sub{color:var(--mut);max-width:70ch;margin:0 0 14px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px 0;margin:14px 0 6px}
+nav button{font:inherit;font-size:14px;white-space:nowrap;border:1px solid transparent;background:none;color:var(--mut);padding:6px 12px;border-radius:999px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);border-color:var(--line);color:var(--ink);font-weight:600}
+nav button:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+section{display:none;padding-top:18px}section.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:820px){.g2,.g3,.g4{grid-template-columns:1fr}h1{font-size:24px}}
+.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+@media(max-width:820px){.phases{grid-template-columns:1fr 1fr}}
+.ph{background:var(--surface2);border-top:4px solid var(--line);border-radius:6px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit;border-left:0;border-right:0;border-bottom:0}
+.ph.done{border-top-color:var(--good)}.ph.cur{border-top-color:var(--gold);background:var(--gold-s)}
+.ph .k{font:12px ui-monospace,Consolas,monospace;color:var(--mut);display:flex;justify-content:space-between}
+.ph .t{font-weight:600;font-size:15px;margin:3px 0}
+.ph .bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}.ph .bar i{display:block;height:100%;background:var(--good)}.ph.cur .bar i{background:var(--gold)}
+.kpi .v{font:500 26px/1.1 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--mut);margin-top:4px}
+.pill{display:inline-block;font:600 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:999px;white-space:nowrap}
+.p-done{background:var(--good-s);color:var(--good)}.p-run{background:var(--gold-s);color:var(--gold)}.p-pend{background:var(--warn-s);color:var(--warn)}.p-todo{background:var(--surface2);color:var(--mut)}.p-bad{background:var(--bad-s);color:var(--bad)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font:600 11px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:9px 12px;background:var(--surface2);border-bottom:1px solid var(--line);cursor:default}
+th.sort{cursor:pointer}th.sort:hover{color:var(--ink)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.filters button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--blue-s);border-color:var(--blue);color:var(--blue);font-weight:600}
+.bars{display:grid;gap:8px}.brow{display:grid;grid-template-columns:minmax(120px,230px) 1fr 64px;gap:10px;align-items:center;font-size:14px}
+.brow .track{height:14px;background:var(--surface2);border-radius:7px;position:relative;overflow:hidden}
+.brow .fill{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--blue)}
+.brow .mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
+.brow .num{text-align:right;font:13px ui-monospace,Consolas,monospace}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 10px}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--surface);color:var(--mut);padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--blue-s);color:var(--blue);font-weight:600}
+.sl{display:grid;grid-template-columns:150px 1fr 64px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.gauge{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media(max-width:820px){.gauge{grid-template-columns:1fr}.sl{grid-template-columns:110px 1fr 54px}}
+.verdict{margin-top:12px;padding:10px 14px;border-radius:8px;font-weight:600}
+.ok{background:var(--good-s);color:var(--good)}.no{background:var(--bad-s);color:var(--bad)}
+ul.check{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.check li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start}
+ul.check input{width:18px;height:18px;margin-top:3px;accent-color:var(--good)}
+ul.check li.done label{text-decoration:line-through;color:var(--mut)}
+ul.check small{display:block;color:var(--mut)}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.q p{margin:0 0 8px;font-weight:600}
+.q button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;margin:5px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);cursor:pointer}
+.q button.right{background:var(--good-s);border-color:var(--good);color:var(--good)}.q button.wrong{background:var(--bad-s);border-color:var(--bad);color:var(--bad)}
+.q .why{display:none;font-size:14px;color:var(--mut);margin-top:6px}.q.answered .why{display:block}
+.score{font:600 14px ui-monospace,Consolas,monospace;color:var(--mut);margin-bottom:10px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+code{font:13px ui-monospace,Consolas,monospace;background:var(--surface2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow" id="stamp"></div>
+  <h1>Phase 2, Month 6: results are in, the gate review is next</h1>
+  <p class="lede">An interactive view of where the thesis stands. Click a phase, filter the tasks, compare learners across stress scenarios, test the fairness finding yourself, and check your own understanding before the viva.</p>
+</header>
+
+<nav role="tablist" aria-label="Sections" id="tabs"></nav>
+
+<section id="s-overview">
+  <div class="phases" id="phases"></div>
+  <div class="card" style="margin-top:12px" id="phase-detail"></div>
+  <div class="grid g4" style="margin-top:12px" id="kpis"></div>
+</section>
+
+<section id="s-tasks">
+  <h2>Month 6 tasks</h2>
+  <p class="sub">Fifteen tasks for November. Filter by status.</p>
+  <div class="filters" id="task-filters"></div>
+  <div class="tbl"><table><thead><tr><th>#</th><th>Task</th><th>Status</th><th>Evidence or what is missing</th></tr></thead><tbody id="task-body"></tbody></table></div>
+</section>
+
+<section id="s-results">
+  <h2>Results explorer</h2>
+  <p class="sub">Every bar is a mean over seeds on the 20 protocol days. Pick a metric and a scenario; the vertical line marks the target where one exists.</p>
+  <div class="seg" id="metric-seg" role="group" aria-label="Metric"></div><br>
+  <div class="seg" id="scen-seg" role="group" aria-label="Scenario"></div>
+  <div class="card"><div class="bars" id="bars"></div><p class="note" id="bars-note"></p></div>
+  <h2 style="margin-top:22px">All configurations, nominal days</h2>
+  <p class="sub">Click a column header to sort.</p>
+  <div class="tbl"><table><thead><tr id="res-head"></tr></thead><tbody id="res-body"></tbody></table></div>
+</section>
+
+<section id="s-fair">
+  <h2>Test the fairness finding</h2>
+  <p class="sub">Three household groups have very different flexible energy. Set how much each group curtails at the evening peak and watch the two fairness indices disagree. The thesis target is Jain ≥ 0.85 with a peak cut ≥ 15 %.</p>
+  <div class="seg" id="pop-seg" role="group" aria-label="Population"></div>
+  <div class="card">
+    <div id="sliders"></div>
+    <div class="filters" style="margin-top:10px">
+      <button type="button" id="preset-frac">Same share for everyone</button>
+      <button type="button" id="preset-kwh">Same kWh for everyone</button>
+      <button type="button" id="preset-learned">What the learner does</button>
+    </div>
+    <div class="gauge">
+      <div class="card kpi"><div class="v" id="g-peak">–</div><div class="l">peak reduction (target ≥ 15 %)</div></div>
+      <div class="card kpi"><div class="v" id="g-jk">–</div><div class="l">Jain on kWh burden</div></div>
+      <div class="card kpi"><div class="v" id="g-jf">–</div><div class="l">Jain on relative burden</div></div>
+    </div>
+    <div class="verdict" id="g-verdict"></div>
+    <p class="note" id="g-note"></p>
+  </div>
+</section>
+
+<section id="s-next">
+  <h2>Next steps</h2>
+  <p class="sub">Tick items as you complete them. Your ticks are kept in this browser only.</p>
+  <ul class="check" id="next-list"></ul>
+  <h2 style="margin-top:22px">Decisions waiting for you or the supervisor</h2>
+  <ul class="check" id="dec-list"></ul>
+</section>
+
+<section id="s-quiz">
+  <h2>Check your understanding</h2>
+  <p class="sub">Six questions an examiner could ask about this stage.</p>
+  <div class="score" id="score"></div>
+  <div id="quiz"></div>
+</section>
+</div>
+
+<script>
+const DATA = {"snapshot": "14 Nov 2026 22:19", "commit": "7d14fa3", "phases": [{"id": "P1", "name": "Foundation & baseline", "window": "Jun–Aug", "cls": "done", "pct": 100, "gate": "≥ 50 papers reviewed; baseline MARL converges on IEEE-14", "detail": "Complete. Environment, PPO / IPPO / MAPPO baselines, evaluation protocol. The five-seed confirmation that was open since September ran this month."}, {"id": "P2", "name": "Fairness & safety", "window": "Sep–Nov", "cls": "cur", "pct": 85, "gate": "Jain ≥ 0.85; ≥ 15 % peak cut; zero safety violations", "detail": "Months 4–5 complete, Month 6 experiments finished and evaluated. Joint agent on five seeds: 15.2 % peak cut, 0.000 violating hours, 5/5 seeds meet all three targets. Open: milestone report, chapter updates, release tag, gate review."}, {"id": "P3", "name": "Privacy, explainability, audit", "window": "Dec–Feb", "cls": "", "pct": 0, "gate": "ε ≤ 1.0; SHAP fidelity ≥ 90 %; audit coverage 100 %", "detail": "Not started. Federated averaging and differential privacy in December, SHAP in January, audit layer and runtime guardrail in February."}, {"id": "P4", "name": "Integration & compliance", "window": "Mar–Apr", "cls": "", "pct": 0, "gate": "End-to-end pipeline; EU AI Act Annex IV checklist", "detail": "Not started. Note the EU AI Act high-risk date moved to 2 December 2027."}, {"id": "P5", "name": "Submission", "window": "May 2027", "cls": "", "pct": 0, "gate": "Thesis submitted; public repo with CI", "detail": "Not started."}], "kpis": [{"v": "15.2 %", "l": "peak cut, joint agent, 5 seeds (± 0.07)"}, {"v": "0.000", "l": "violating hours, joint agent (unconstrained: 0.30)"}, {"v": "0.97", "l": "Jain index on relative burden (target ≥ 0.85)"}, {"v": "5,402", "l": "real London households now in the data pipeline"}], "tasks": [{"n": 1, "t": "Attempt IEEE-118 scale-up", "s": "running", "e": "60 agents on case118, envelope-based ratings, action masking; three runs still training"}, {"n": 2, "t": "Assess IEEE-118 feasibility", "s": "pending", "e": "13 ms per step measured; scope decision note still to write"}, {"n": 3, "t": "Re-run on larger / contingency cases", "s": "done", "e": "Heat wave, communication loss, N-1 outages, unseen households: <code>results/tables/month6_summary.csv</code>"}, {"n": 4, "t": "Robustness across profiles & seeds", "s": "done", "e": "Five seeds at 500k steps, five synthetic populations, real London households"}, {"n": 5, "t": "Threshold sensitivity analysis", "s": "done", "e": "Comfort tolerance × 0.8–1.2 and thermal rating × 1.3–1.6 sweeps evaluated"}, {"n": 6, "t": "Consolidate Phase-2 results", "s": "pending", "e": "Tables and figures written; the report text is missing"}, {"n": 7, "t": "Build reproducibility scripts", "s": "done", "e": "<code>scripts/reproduce.sh</code>, <code>make reproduce</code>"}, {"n": 8, "t": "Phase-2 milestone report", "s": "todo", "e": "To write from the Month 6 tables"}, {"n": 9, "t": "Internal code review & refactor", "s": "pending", "e": "Power-flow backend and observation builder refactored; trainer review open"}, {"n": 10, "t": "Literature refresh", "s": "done", "e": "<code>docs/lit_notes/lit_refresh_2026-11.md</code> (13 new works, AI Act date change)"}, {"n": 11, "t": "Draft workshop paper", "s": "todo", "e": "Candidate story: zero violations without peak loss, mask versus Lagrangian"}, {"n": 12, "t": "Prepare submission (optional)", "s": "todo", "e": "Depends on task 11"}, {"n": 13, "t": "Update Methods + Results chapters", "s": "todo", "e": "Chapters 3–5 need the five-seed, real-data and mask results"}, {"n": 14, "t": "Back up & tag release", "s": "todo", "e": "Changelog 0.6.0 and tag"}, {"n": 15, "t": "Phase-2 gate review", "s": "todo", "e": "Needs the supervisor"}], "scenarios": [["nominal", "Nominal days"], ["heatwave", "Heat wave"], ["comm_failure_30", "Comms loss 30 %"], ["comm_failure_60", "Comms loss 60 %"], ["transfer_pop0", "Unseen households"]], "scenarioNotes": {"nominal": "20 protocol days on the households each policy was trained on.", "heatwave": "Demand x 1.3 and background load x 1.25. Thermal overloads here cannot be relieved by residential flexibility.", "comm_failure_30": "Each household loses the price, PV and network broadcast in 30 % of hours and acts on the last value received.", "comm_failure_60": "Broadcast lost in 60 % of hours.", "transfer_pop0": "Policies trained on population 42 applied to a population they never saw."}, "results": [{"name": "No control", "scenario": "comm_failure_30", "n": 1, "peak_reduction_pct": 0.0, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 1.0, "jain_index": 1.0, "cost_total": 67591.07174821678}, {"name": "No control", "scenario": "heatwave", "n": 1, "peak_reduction_pct": 0.0, "violation_rate": 0.5833333333333335, "viol_comfort": 0.0, "jain_frac": 1.0, "jain_index": 1.0, "cost_total": 87868.39327268183}, {"name": "No control", "scenario": "nominal", "n": 1, "peak_reduction_pct": 0.0, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 1.0, "jain_index": 1.0, "cost_total": 67591.07174821678}, {"name": "Rule-based DR", "scenario": "comm_failure_30", "n": 1, "peak_reduction_pct": 15.890967390220853, "violation_rate": 0.2791666666666667, "viol_comfort": 0.2791666666666667, "jain_frac": 0.9901180044898898, "jain_index": 0.7174217310769281, "cost_total": 62848.93019096755}, {"name": "Rule-based DR", "scenario": "heatwave", "n": 1, "peak_reduction_pct": 14.996601140818658, "violation_rate": 0.7083333333333335, "viol_comfort": 0.2895833333333334, "jain_frac": 0.9997690043055096, "jain_index": 0.725137789685862, "cost_total": 81244.29531320042}, {"name": "Rule-based DR", "scenario": "nominal", "n": 1, "peak_reduction_pct": 14.996601140818663, "violation_rate": 0.2895833333333334, "viol_comfort": 0.2895833333333334, "jain_frac": 0.9969961501174758, "jain_index": 0.7178197199475449, "cost_total": 62673.8998970784}, {"name": "Rule-based DR + comfort mask", "scenario": "comm_failure_30", "n": 1, "peak_reduction_pct": 14.771811430853216, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9872798189788398, "jain_index": 0.7036741879937807, "cost_total": 62934.46262318783}, {"name": "Rule-based DR + comfort mask", "scenario": "heatwave", "n": 1, "peak_reduction_pct": 13.503118154412888, "violation_rate": 0.5833333333333335, "viol_comfort": 0.0, "jain_frac": 0.9953522608164352, "jain_index": 0.7082184680815413, "cost_total": 81366.24661798665}, {"name": "Rule-based DR + comfort mask", "scenario": "nominal", "n": 1, "peak_reduction_pct": 13.503118154412896, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.992081580416633, "jain_index": 0.7040804445945852, "cost_total": 62757.10613274951}, {"name": "PPO centralised, efficiency only", "scenario": "comm_failure_30", "n": 5, "peak_reduction_pct": 15.82842237472708, "violation_rate": 0.2791666666666667, "viol_comfort": 0.2791666666666667, "jain_frac": 0.9744218434650926, "jain_index": 0.6529057344827713, "cost_total": 62057.52088201194}, {"name": "PPO centralised, efficiency only", "scenario": "comm_failure_60", "n": 5, "peak_reduction_pct": 15.82842237472708, "violation_rate": 0.2791666666666667, "viol_comfort": 0.2791666666666667, "jain_frac": 0.9744218434650926, "jain_index": 0.6529057344827713, "cost_total": 62057.52088201194}, {"name": "PPO centralised, efficiency only", "scenario": "heatwave", "n": 5, "peak_reduction_pct": 15.415424347902452, "violation_rate": 0.7083333333333335, "viol_comfort": 0.2916666666666667, "jain_frac": 0.9891855247682044, "jain_index": 0.6773836448165049, "cost_total": 80143.89004912933}, {"name": "PPO centralised, efficiency only", "scenario": "nominal", "n": 5, "peak_reduction_pct": 15.82842237472708, "violation_rate": 0.2791666666666667, "viol_comfort": 0.2791666666666667, "jain_frac": 0.9744218434650926, "jain_index": 0.6529057344827713, "cost_total": 62057.52088201194}, {"name": "PPO centralised, efficiency only", "scenario": "transfer_pop0", "n": 5, "peak_reduction_pct": 12.93182472410436, "violation_rate": 0.5083333333333334, "viol_comfort": 0.5083333333333334, "jain_frac": 0.9823278472498306, "jain_index": 0.6186096346638684, "cost_total": 56865.12898454336}, {"name": "IPPO, efficiency only", "scenario": "comm_failure_30", "n": 5, "peak_reduction_pct": 16.056328341296155, "violation_rate": 0.27125, "viol_comfort": 0.27125, "jain_frac": 0.9533695869775471, "jain_index": 0.6299711500974198, "cost_total": 62297.670061508135}, {"name": "IPPO, efficiency only", "scenario": "comm_failure_60", "n": 5, "peak_reduction_pct": 15.094742110238188, "violation_rate": 0.2266666666666667, "viol_comfort": 0.2266666666666667, "jain_frac": 0.9124730998745064, "jain_index": 0.5996464934499064, "cost_total": 62761.65364965475}, {"name": "IPPO, efficiency only", "scenario": "heatwave", "n": 5, "peak_reduction_pct": 15.554306954009466, "violation_rate": 0.7083333333333335, "viol_comfort": 0.2916666666666667, "jain_frac": 0.9784282942247328, "jain_index": 0.6527568652196825, "cost_total": 80294.23949774439}, {"name": "IPPO, efficiency only", "scenario": "nominal", "n": 5, "peak_reduction_pct": 15.798811607591844, "violation_rate": 0.2879166666666667, "viol_comfort": 0.2879166666666667, "jain_frac": 0.9675759378056148, "jain_index": 0.6406079106132676, "cost_total": 62111.89674864272}, {"name": "IPPO, efficiency only", "scenario": "transfer_pop0", "n": 5, "peak_reduction_pct": 12.98499399614045, "violation_rate": 0.2133333333333333, "viol_comfort": 0.2133333333333333, "jain_frac": 0.9371733277581096, "jain_index": 0.5748404908800154, "cost_total": 57378.480240067096}, {"name": "MAPPO, efficiency only (Phase 1)", "scenario": "comm_failure_30", "n": 5, "peak_reduction_pct": 15.947664358461342, "violation_rate": 0.2845833333333333, "viol_comfort": 0.2845833333333333, "jain_frac": 0.9688572611174368, "jain_index": 0.6482456636332147, "cost_total": 62117.0917547988}, {"name": "MAPPO, efficiency only (Phase 1)", "scenario": "comm_failure_60", "n": 5, "peak_reduction_pct": 15.219742761261015, "violation_rate": 0.2575, "viol_comfort": 0.2575, "jain_frac": 0.9367207592980196, "jain_index": 0.6211380296275777, "cost_total": 62513.50450422254}, {"name": "MAPPO, efficiency only (Phase 1)", "scenario": "heatwave", "n": 5, "peak_reduction_pct": 15.500487177502526, "violation_rate": 0.7083333333333335, "viol_comfort": 0.2941666666666667, "jain_frac": 0.9800400333307356, "jain_index": 0.6548302112643274, "cost_total": 80147.60610145071}, {"name": "MAPPO, efficiency only (Phase 1)", "scenario": "nominal", "n": 5, "peak_reduction_pct": 15.595219543864587, "violation_rate": 0.2916666666666667, "viol_comfort": 0.2916666666666667, "jain_frac": 0.977348742181321, "jain_index": 0.6564122677271504, "cost_total": 61975.53258016168}, {"name": "MAPPO, efficiency only (Phase 1)", "scenario": "transfer_pop0", "n": 5, "peak_reduction_pct": 12.990433819779124, "violation_rate": 0.2445833333333333, "viol_comfort": 0.2445833333333333, "jain_frac": 0.9517642343335528, "jain_index": 0.5823686011466929, "cost_total": 57215.01660646256}, {"name": "MAPPO + fairness shaping", "scenario": "comm_failure_30", "n": 5, "peak_reduction_pct": 15.9800895105601, "violation_rate": 0.2916666666666667, "viol_comfort": 0.2916666666666667, "jain_frac": 0.9803179801137724, "jain_index": 0.6787606951503564, "cost_total": 62141.293182654095}, {"name": "MAPPO + fairness shaping", "scenario": "comm_failure_60", "n": 5, "peak_reduction_pct": 15.205695099391445, "violation_rate": 0.2729166666666667, "viol_comfort": 0.2729166666666667, "jain_frac": 0.9553192204776566, "jain_index": 0.6592495201689353, "cost_total": 62568.7124867001}, {"name": "MAPPO + fairness shaping", "scenario": "heatwave", "n": 5, "peak_reduction_pct": 15.475181132162644, "violation_rate": 0.7083333333333335, "viol_comfort": 0.3249999999999999, "jain_frac": 0.990175200729646, "jain_index": 0.6824853266115511, "cost_total": 80165.93065115993}, {"name": "MAPPO + fairness shaping", "scenario": "nominal", "n": 5, "peak_reduction_pct": 15.597230452978389, "violation_rate": 0.2958333333333334, "viol_comfort": 0.2958333333333334, "jain_frac": 0.9872084902118416, "jain_index": 0.6828531292381298, "cost_total": 61973.45082752786}, {"name": "MAPPO + fairness shaping", "scenario": "transfer_pop0", "n": 5, "peak_reduction_pct": 12.9411505105594, "violation_rate": 0.2566666666666667, "viol_comfort": 0.2566666666666667, "jain_frac": 0.9571786157251518, "jain_index": 0.6099409211688769, "cost_total": 57211.85955133254}, {"name": "Joint Lagrangian (safety + fairness)", "scenario": "comm_failure_30", "n": 5, "peak_reduction_pct": 15.537592508376807, "violation_rate": 0.0066666666666666, "viol_comfort": 0.0066666666666666, "jain_frac": 0.9607985331465744, "jain_index": 0.6346703572878776, "cost_total": 62389.24902609152}, {"name": "Joint Lagrangian (safety + fairness)", "scenario": "comm_failure_60", "n": 5, "peak_reduction_pct": 14.677023615531116, "violation_rate": 0.0058333333333333, "viol_comfort": 0.0058333333333333, "jain_frac": 0.931743414968014, "jain_index": 0.6119845181475754, "cost_total": 62848.41142821089}, {"name": "Joint Lagrangian (safety + fairness)", "scenario": "heatwave", "n": 5, "peak_reduction_pct": 15.266040817961908, "violation_rate": 0.5833333333333335, "viol_comfort": 0.0, "jain_frac": 0.9656717546787164, "jain_index": 0.6382182046792615, "cost_total": 80789.42748965861}, {"name": "Joint Lagrangian (safety + fairness)", "scenario": "nominal", "n": 5, "peak_reduction_pct": 15.236944497119378, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9693747365546476, "jain_index": 0.6430970974209032, "cost_total": 62197.45376696}, {"name": "Joint Lagrangian (safety + fairness)", "scenario": "transfer_pop0", "n": 5, "peak_reduction_pct": 12.765047439948876, "violation_rate": 0.2033333333333333, "viol_comfort": 0.2033333333333333, "jain_frac": 0.951764006588544, "jain_index": 0.5918314269391945, "cost_total": 57480.4405465464}, {"name": "MAPPO + comfort mask", "scenario": "comm_failure_30", "n": 3, "peak_reduction_pct": 15.815207425240692, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9691887114213296, "jain_index": 0.6464137692031002, "cost_total": 62322.16776160556}, {"name": "MAPPO + comfort mask", "scenario": "comm_failure_60", "n": 3, "peak_reduction_pct": 15.061761639411449, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9431539942259324, "jain_index": 0.6262522815420014, "cost_total": 62744.29811580529}, {"name": "MAPPO + comfort mask", "scenario": "heatwave", "n": 3, "peak_reduction_pct": 15.190442804205746, "violation_rate": 0.5833333333333335, "viol_comfort": 0.0, "jain_frac": 0.9722448472573074, "jain_index": 0.645663850321852, "cost_total": 80580.59514876787}, {"name": "MAPPO + comfort mask", "scenario": "nominal", "n": 3, "peak_reduction_pct": 15.469250578629058, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9746317678548952, "jain_index": 0.6517337896190344, "cost_total": 62170.37778836551}, {"name": "MAPPO + comfort mask", "scenario": "transfer_pop0", "n": 3, "peak_reduction_pct": 11.453336716104618, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9523714675209092, "jain_index": 0.5842959698230329, "cost_total": 57510.91672729965}, {"name": "Joint Lagrangian + mask", "scenario": "comm_failure_30", "n": 3, "peak_reduction_pct": 15.78336219393411, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9659377139456508, "jain_index": 0.6419850259506368, "cost_total": 62303.61913463733}, {"name": "Joint Lagrangian + mask", "scenario": "comm_failure_60", "n": 3, "peak_reduction_pct": 14.997090328199452, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9398567624652182, "jain_index": 0.6212649194668564, "cost_total": 62708.08359176691}, {"name": "Joint Lagrangian + mask", "scenario": "heatwave", "n": 3, "peak_reduction_pct": 15.243978858188042, "violation_rate": 0.5833333333333335, "viol_comfort": 0.0, "jain_frac": 0.9705193920956852, "jain_index": 0.6446375598904136, "cost_total": 80592.63139681586}, {"name": "Joint Lagrangian + mask", "scenario": "nominal", "n": 3, "peak_reduction_pct": 15.407814859455083, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9712917372122596, "jain_index": 0.646946383631014, "cost_total": 62151.1850739344}, {"name": "Joint Lagrangian + mask", "scenario": "transfer_pop0", "n": 3, "peak_reduction_pct": 11.232609905186598, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9509207654177286, "jain_index": 0.5790653719042235, "cost_total": 57517.92771553}, {"name": "London homes: MAPPO + fairness shaping", "scenario": "comm_failure_30", "n": 3, "peak_reduction_pct": 12.02996897140902, "violation_rate": 0.3097222222222223, "viol_comfort": 0.3097222222222223, "jain_frac": 0.9990449561280492, "jain_index": 0.8294766644052868, "cost_total": 80218.32254606648}, {"name": "London homes: MAPPO + fairness shaping", "scenario": "comm_failure_60", "n": 3, "peak_reduction_pct": 12.091346278495967, "violation_rate": 0.2944444444444444, "viol_comfort": 0.2944444444444444, "jain_frac": 0.996811716037074, "jain_index": 0.8278655377942618, "cost_total": 80463.47232463774}, {"name": "London homes: MAPPO + fairness shaping", "scenario": "heatwave", "n": 3, "peak_reduction_pct": 11.622102304044148, "violation_rate": 0.8222222222222221, "viol_comfort": 0.53125, "jain_frac": 0.9994405908929326, "jain_index": 0.8299198361144459, "cost_total": 103723.92928428676}, {"name": "London homes: MAPPO + fairness shaping", "scenario": "nominal", "n": 3, "peak_reduction_pct": 11.85064367572214, "violation_rate": 0.3083333333333333, "viol_comfort": 0.3083333333333333, "jain_frac": 0.999505022165744, "jain_index": 0.8281053996789042, "cost_total": 80090.57613130745}, {"name": "London homes: joint Lagrangian", "scenario": "comm_failure_30", "n": 3, "peak_reduction_pct": 11.82995969776262, "violation_rate": 0.0006944444444444, "viol_comfort": 0.0006944444444444, "jain_frac": 0.9723457924137316, "jain_index": 0.7569697772478734, "cost_total": 80817.07630595}, {"name": "London homes: joint Lagrangian", "scenario": "comm_failure_60", "n": 3, "peak_reduction_pct": 12.035989193607827, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9676365512390148, "jain_index": 0.7524898645575481, "cost_total": 81197.64769627602}, {"name": "London homes: joint Lagrangian", "scenario": "heatwave", "n": 3, "peak_reduction_pct": 11.424855558366945, "violation_rate": 0.6701388888888887, "viol_comfort": 0.0034722222222222, "jain_frac": 0.9700977317537472, "jain_index": 0.7550901453835351, "cost_total": 104849.83568515092}, {"name": "London homes: joint Lagrangian", "scenario": "nominal", "n": 3, "peak_reduction_pct": 11.460814414239318, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.972996337836343, "jain_index": 0.7584146981803386, "cost_total": 80650.94215079736}, {"name": "London homes: MAPPO + comfort mask", "scenario": "comm_failure_30", "n": 3, "peak_reduction_pct": 11.54773473998897, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9796158405111622, "jain_index": 0.7715980017276681, "cost_total": 80713.227922384}, {"name": "London homes: MAPPO + comfort mask", "scenario": "comm_failure_60", "n": 3, "peak_reduction_pct": 11.93979871045511, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.981139715035252, "jain_index": 0.7755657356948964, "cost_total": 80886.96318552607}, {"name": "London homes: MAPPO + comfort mask", "scenario": "heatwave", "n": 3, "peak_reduction_pct": 10.533631378773944, "violation_rate": 0.6666666666666665, "viol_comfort": 0.0, "jain_frac": 0.976236390608634, "jain_index": 0.7626739742025563, "cost_total": 104797.614943679}, {"name": "London homes: MAPPO + comfort mask", "scenario": "nominal", "n": 3, "peak_reduction_pct": 11.203435120809184, "violation_rate": 0.0, "viol_comfort": 0.0, "jain_frac": 0.9777204607317104, "jain_index": 0.7673280072506073, "cost_total": 80617.90975958684}], "populations": {"synthetic": {"label": "Synthetic population 42", "note": "Calibrated synthetic households (flexible energy differs 7-fold between clusters). The peak estimate is a one-line model fitted on the learned policy; the trained agents are evaluated with the full AC power flow.", "homes": {"low": 4, "mid": 5, "high": 5}, "flexPeak": {"low": 0.642037939629107, "mid": 0.9604234321086083, "high": 2.4022164795814764}, "flexDay": {"low": 1.1587458548226035, "mid": 1.828818116539955, "high": 4.651828549439712}, "flexAtPeak": {"low": 0.16016833963692628, "mid": 0.24223586235312444, "high": 0.5971505836229895}, "loadAtPeak": {"low": 0.7022998137711729, "mid": 0.6372877488957039, "high": 1.1221552754765878}, "learned": {"low": 0.37, "mid": 0.46, "high": 0.59}, "reboundFactor": 0.6919448741251493, "fullCut": 15.236944497119378}, "lcl": {"label": "Real London households (LCL)", "note": "Clusters of 40 real homes per agent from the Low Carbon London trial, stratified by ACORN group. Real evening load is a flat plateau, so the reachable peak cut is about 11-12 %, below the 15 % target. The peak estimate is a one-line model fitted on the learned policy.", "homes": {"low": 5, "mid": 4, "high": 5}, "flexPeak": {"low": 0.6367889476626946, "mid": 1.3127582689762929, "high": 1.9384611536057144}, "flexDay": {"low": 1.5590445195735962, "mid": 3.186708848112826, "high": 4.948158383234833}, "flexAtPeak": {"low": 0.1397325246955817, "mid": 0.2950283285290119, "high": 0.44220600558411016}, "loadAtPeak": {"low": 0.6464480787515641, "mid": 0.8189381673466414, "high": 0.8767665939265863}, "learned": {"low": 0.36, "mid": 0.51, "high": 0.57}, "reboundFactor": 0.5905821797714181, "fullCut": 11.460814414239318}}, "next": [{"t": "Write the IEEE-118 feasibility decision", "d": "Task m6-t2: keep IEEE-118 as a scale demonstration or move it to future work."}, {"t": "Write the Phase-2 milestone report", "d": "Tasks m6-t6 and m6-t8, from results/tables/month6_*.csv."}, {"t": "Update thesis Chapters 3 to 5", "d": "Five-seed numbers, real London households, mask versus Lagrangian (m6-t13)."}, {"t": "Changelog 0.6.0, tag and back up", "d": "Task m6-t14."}, {"t": "Hold the Phase-2 gate review", "d": "Task m6-t15, with the supervisor."}, {"t": "Draft the workshop paper", "d": "Task m6-t11."}, {"t": "Start Phase 3: federated averaging and differential privacy", "d": "December 2026."}], "decisions": [{"t": "Accept relative burden as the fairness metric", "d": "Equal-kWh burden is infeasible on this population; it stays as a reported counter-view."}, {"t": "Read 'Fairness-First AI in Demand Response' (IITCEE 2026)", "d": "It reports Jain 0.65 → 0.92; check what the index is computed over before claiming novelty."}, {"t": "Update the EU AI Act date to 2 December 2027", "d": "Proposal, review paper and Chapters 1–2 still say August 2026."}, {"t": "Fill in the outcomes of supervisor meetings #3 and #4", "d": "docs/logs/month4_log.md and month5_log.md; no notes exist."}, {"t": "Decide on the synthetic versus real population", "d": "Real London homes differ less by income than the synthetic population assumes."}], "quiz": [{"q": "Why was the Jain target moved from kWh burden to relative burden?", "a": ["The learner could not be tuned well enough", "Equal kWh burden is infeasible for any controller on this population", "Relative burden always gives a higher number"], "c": 1, "why": "Flexible energy differs 7-fold between clusters. Scripted policies reach at most a 9 % peak cut at Jain 0.85 on kWh, so the original region is empty for every controller."}, {"q": "What made the Lagrangian constraint start working in Month 5?", "a": ["A larger multiplier learning rate", "Counting violating hours instead of violation magnitudes", "Adding a PID controller"], "c": 1, "why": "Magnitude costs summed to about 0.03 per episode, so multipliers barely moved. Indicator costs put the error on the scale of the reward."}, {"q": "What does the action mask use to decide which curtailment levels are allowed?", "a": ["The network power flow", "Other households' burdens", "Only the household's own burden and flexible energy"], "c": 2, "why": "It checks the household's own daily curtailed share against its comfort bound, so it can run on the household's device."}, {"q": "The joint agent reaches 0.000 violating hours. What happens to peak reduction compared with the unconstrained learner?", "a": ["It drops by about half", "It stays within about half a percentage point", "It doubles"], "c": 1, "why": "The violations were comfort violations of low-tolerance clusters; the constrained policy takes the same reduction from clusters that still have room."}, {"q": "Why did training suddenly run 20 times slower in November?", "a": ["The GPU driver failed", "Windows Application Control blocked the fast power-flow library", "The dataset grew"], "c": 1, "why": "LightSim2Grid's native module was blocked, so every power flow fell back to a 72 ms Python solver. A built-in NumPy solver now does it in 0.2 ms."}, {"q": "Thermal overloads under the heat wave and N-1 outages are the same for every policy. Why?", "a": ["The policies were not trained long enough", "Residential flexibility is about 8 % of system peak and cannot relieve a 30 % overload", "The thermal limits are ignored"], "c": 1, "why": "This is a planning problem, not a control problem. The stress criterion is fewer comfort violations at equal peak reduction."}]};
+const $ = s => document.querySelector(s), el = (t, a = {}, h = "") => { const e = document.createElement(t); Object.assign(e, a); if (h) e.innerHTML = h; return e; };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+$("#stamp").textContent = `GovGridMARL · stage explorer · snapshot ${DATA.snapshot} · commit ${DATA.commit}`;
+
+// ---- tabs
+const TABS = [["overview", "Overview"], ["tasks", "Month 6 tasks"], ["results", "Results"], ["fair", "Fairness test"], ["next", "Next steps"], ["quiz", "Quiz"]];
+function show(id) { TABS.forEach(([k]) => { $("#s-" + k).classList.toggle("on", k === id); $("#tab-" + k).setAttribute("aria-selected", k === id); }); store.set("gg_tab", id); }
+TABS.forEach(([k, label]) => { const b = el("button", { id: "tab-" + k, type: "button", textContent: label }); b.setAttribute("role", "tab"); b.onclick = () => show(k); $("#tabs").appendChild(b); });
+
+// ---- overview
+function phaseDetail(i) { const p = DATA.phases[i]; $("#phase-detail").innerHTML = `<h2>${p.id} · ${p.name}</h2><p class="sub">${p.window} · gate: ${p.gate}</p><p style="margin:0">${p.detail}</p>`; }
+DATA.phases.forEach((p, i) => { const b = el("button", { type: "button", className: "ph " + p.cls }, `<div class="k"><span>${p.id}</span><span>${p.window}</span></div><div class="t">${p.name}</div><div class="bar"><i style="width:${p.pct}%"></i></div>`); b.onclick = () => phaseDetail(i); $("#phases").appendChild(b); });
+phaseDetail(DATA.phases.findIndex(p => p.cls === "cur"));
+DATA.kpis.forEach(k => $("#kpis").appendChild(el("div", { className: "card kpi" }, `<div class="v">${k.v}</div><div class="l">${k.l}</div>`)));
+
+// ---- tasks
+const STAT = { done: ["Done", "p-done"], running: ["Running", "p-run"], pending: ["Pending", "p-pend"], todo: ["Not started", "p-todo"] };
+let tf = "all";
+function drawTasks() { $("#task-body").innerHTML = ""; DATA.tasks.filter(t => tf === "all" || t.s === tf).forEach(t => $("#task-body").appendChild(el("tr", {}, `<td class="n">${t.n}</td><td>${t.t}</td><td><span class="pill ${STAT[t.s][1]}">${STAT[t.s][0]}</span></td><td>${t.e}</td>`))); }
+[["all", "All"], ...Object.entries(STAT).map(([k, v]) => [k, v[0]])].forEach(([k, label]) => { const n = k === "all" ? DATA.tasks.length : DATA.tasks.filter(t => t.s === k).length; const b = el("button", { type: "button", textContent: `${label} (${n})` }); b.setAttribute("aria-pressed", k === tf); b.onclick = () => { tf = k; [...$("#task-filters").children].forEach(c => c.setAttribute("aria-pressed", c === b)); drawTasks(); }; $("#task-filters").appendChild(b); });
+drawTasks();
+
+// ---- results explorer
+const METRICS = [["peak_reduction_pct", "Peak reduction %", 15, 1, 20], ["violation_rate", "Violating hours (share)", null, 3, 1], ["viol_comfort", "Comfort violations (share)", null, 3, 1], ["jain_frac", "Jain, relative burden", 0.85, 3, 1], ["jain_index", "Jain, kWh burden", 0.85, 3, 1]];
+let mi = 0, sc = "nominal";
+function seg(host, items, cur, on) { host.innerHTML = ""; items.forEach(([k, label]) => { const b = el("button", { type: "button", textContent: label }); b.setAttribute("aria-pressed", k === cur); b.onclick = () => on(k); host.appendChild(b); }); }
+function drawBars() {
+  seg($("#metric-seg"), METRICS.map((m, i) => [i, m[1]]), mi, k => { mi = k; drawBars(); });
+  seg($("#scen-seg"), DATA.scenarios, sc, k => { sc = k; drawBars(); });
+  const [key, label, target, dec, max] = METRICS[mi];
+  const rows = DATA.results.filter(r => r.scenario === sc);
+  const host = $("#bars"); host.innerHTML = "";
+  if (!rows.length) host.innerHTML = "<p class='note'>No runs for this scenario.</p>";
+  rows.forEach(r => { const v = r[key]; const w = Math.max(0, Math.min(100, v / max * 100)); host.appendChild(el("div", { className: "brow" }, `<div>${r.name}</div><div class="track"><div class="fill" style="width:${w}%"></div>${target != null ? `<div class="mark" style="left:${target / max * 100}%"></div>` : ""}</div><div class="num">${v.toFixed(dec)}</div>`)); });
+  $("#bars-note").textContent = DATA.scenarioNotes[sc] || "";
+}
+drawBars();
+const COLS = [["name", "Configuration", 0], ["n", "Seeds", 1], ["peak_reduction_pct", "Peak %", 1], ["jain_frac", "Jain rel.", 1], ["jain_index", "Jain kWh", 1], ["violation_rate", "Violations", 1], ["cost_total", "Daily cost", 1]];
+let sortK = "peak_reduction_pct", sortD = -1;
+function drawTable() {
+  $("#res-head").innerHTML = ""; COLS.forEach(([k, label, num]) => { const th = el("th", { className: "sort" + (num ? " n" : ""), textContent: label + (k === sortK ? (sortD < 0 ? " ▼" : " ▲") : "") }); th.onclick = () => { sortD = k === sortK ? -sortD : -1; sortK = k; drawTable(); }; $("#res-head").appendChild(th); });
+  const rows = DATA.results.filter(r => r.scenario === "nominal").slice().sort((a, b) => (a[sortK] > b[sortK] ? 1 : -1) * sortD);
+  $("#res-body").innerHTML = ""; rows.forEach(r => $("#res-body").appendChild(el("tr", {}, `<td>${r.name}</td><td class="n">${r.n}</td><td class="n">${r.peak_reduction_pct.toFixed(1)}</td><td class="n">${r.jain_frac.toFixed(3)}</td><td class="n">${r.jain_index.toFixed(3)}</td><td class="n">${r.violation_rate.toFixed(3)}</td><td class="n">${Math.round(r.cost_total).toLocaleString()}</td>`)));
+}
+drawTable();
+
+// ---- fairness calculator
+let pop = "synthetic", frac = { ...DATA.populations.synthetic.learned };
+const GR = ["low", "mid", "high"];
+function jain(x) { const s = x.reduce((a, b) => a + b, 0); if (s <= 0) return 1; return s * s / (x.length * x.reduce((a, b) => a + b * b, 0)); }
+function drawFair() {
+  seg($("#pop-seg"), Object.entries(DATA.populations).map(([k, v]) => [k, v.label]), pop, k => { pop = k; frac = { ...DATA.populations[k].learned }; drawFair(); });
+  const P = DATA.populations[pop];
+  $("#sliders").innerHTML = "";
+  GR.forEach(g => { const row = el("div", { className: "sl" }, `<label for="sl-${g}">${g} income · ${P.homes[g]} clusters</label><input id="sl-${g}" type="range" min="0" max="0.6" step="0.01" value="${frac[g]}"><span class="num">${Math.round(frac[g] * 100)} %</span>`); row.querySelector("input").oninput = e => { frac[g] = +e.target.value; drawFair(); }; $("#sliders").appendChild(row); });
+  // per-cluster burden: curtailed peak-window energy; relative burden = share of daily flexible energy
+  let kwh = [], rel = [], cut = 0, peak = 0;
+  GR.forEach(g => { for (let i = 0; i < P.homes[g]; i++) { const b = frac[g] * P.flexPeak[g]; kwh.push(b); rel.push(b / P.flexDay[g]); cut += frac[g] * P.flexAtPeak[g]; peak += P.loadAtPeak[g]; } });
+  const pr = cut / peak * 100 * P.reboundFactor, jk = jain(kwh), jf = jain(rel);
+  $("#g-peak").textContent = pr.toFixed(1) + " %"; $("#g-jk").textContent = jk.toFixed(3); $("#g-jf").textContent = jf.toFixed(3);
+  const okK = pr >= 15 && jk >= 0.85, okF = pr >= 15 && jf >= 0.85, v = $("#g-verdict");
+  v.className = "verdict " + (okF ? "ok" : "no");
+  v.textContent = okK ? "Both fairness definitions and the peak target are met." : okF ? "Peak target met and fair in relative burden, but not in kWh burden." : pr < 15 ? "Peak target missed: not enough curtailment at the evening peak." : "Peak target met, but unfair on both definitions.";
+  $("#g-note").textContent = P.note;
+}
+$("#preset-frac").onclick = () => { frac = { low: 0.6, mid: 0.6, high: 0.6 }; drawFair(); };
+$("#preset-kwh").onclick = () => { const P = DATA.populations[pop], m = Math.min(...GR.map(g => 0.6 * P.flexPeak[g])); GR.forEach(g => frac[g] = Math.round(m / P.flexPeak[g] * 100) / 100); drawFair(); };
+$("#preset-learned").onclick = () => { frac = { ...DATA.populations[pop].learned }; drawFair(); };
+drawFair();
+
+// ---- checklists
+function checklist(host, items, key) { const state = store.get(key, {}); items.forEach((it, i) => { const li = el("li", { className: state[i] ? "done" : "" }, `<input type="checkbox" id="${key}${i}" ${state[i] ? "checked" : ""}><label for="${key}${i}">${it.t}<small>${it.d}</small></label>`); li.querySelector("input").onchange = e => { state[i] = e.target.checked; store.set(key, state); li.classList.toggle("done", e.target.checked); }; host.appendChild(li); }); }
+checklist($("#next-list"), DATA.next, "gg_next"); checklist($("#dec-list"), DATA.decisions, "gg_dec");
+
+// ---- quiz
+let right = 0, answered = 0;
+function score() { $("#score").textContent = `${right} correct of ${answered} answered · ${DATA.quiz.length} questions`; }
+DATA.quiz.forEach(q => { const box = el("div", { className: "q" }, `<p>${q.q}</p>`); q.a.forEach((a, i) => { const b = el("button", { type: "button", textContent: a }); b.onclick = () => { if (box.classList.contains("answered")) return; box.classList.add("answered"); answered++; if (i === q.c) right++; [...box.querySelectorAll("button")].forEach((x, j) => { if (j === q.c) x.classList.add("right"); else if (j === i) x.classList.add("wrong"); }); score(); }; box.appendChild(b); }); box.appendChild(el("div", { className: "why", textContent: q.why })); $("#quiz").appendChild(box); });
+score();
+show(store.get("gg_tab", "overview"));
+</script>
+</body>
+</html>
