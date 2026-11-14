@@ -131,9 +131,9 @@ const DATA={"phases": {"P1": {"name": "Phase 1 - Foundation & Baseline", "color"
 const PH=DATA.phases;
 const KEY="govgrid_plan_progress_v1";
 // Progress recorded in the repository (CHANGELOG / docs/roadmap.md), updated 2026-11-14:
-// Months 1-5 complete; Month 6 tasks done so far: t1, t2, t3, t4, t5, t7, t10.
+// Months 1-5 complete; Month 6 tasks done so far: t1-t8 and t10.
 const DEFAULT_DONE=[].concat(...[1,2,3,4,5].map(m=>Array.from({length:15},(_,i)=>`m${m}-t${i+1}`)))
-  .concat([1,2,3,4,5,7,10].map(i=>`m6-t${i}`));
+  .concat([1,2,3,4,5,6,7,8,10].map(i=>`m6-t${i}`));
 // Saved browser state is merged with the repository record, so an old saved state
 // (e.g. 7/180 from June) can no longer hide completed work.
 let done=new Set([...(JSON.parse(localStorage.getItem(KEY)||"null")||[]),...DEFAULT_DONE]);

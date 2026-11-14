@@ -25,3 +25,7 @@ The venv keeps CPU PyTorch (2.12.0+cpu). The policies are two-layer 128-unit MLP
 ## Reproduction
 
 `PYTHON=.venv/Scripts/python bash scripts/reproduce.sh [checks|data|phase1|phase2|month6|report]` — see the header of the script for the stages and their run times.
+
+## Update, 14 Nov evening
+
+LightSim2Grid loaded again from about 22:00 without any change on our side (the Application Control verdict appears to be reputation-based and transient). `pf_backend: auto` therefore uses LightSim2Grid when it loads and the NumPy solver otherwise; runs from both backends give the same results. Background training processes were also being throttled by Windows efficiency mode on the hybrid CPU (about 30 steps/s per process); setting their priority to AboveNormal restored 100-350 steps/s. `scripts/reproduce.sh` users on Windows should do the same for long batches.

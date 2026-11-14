@@ -3,6 +3,39 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/); versioning is SemVer.
 
+## [0.6.0] - 2026-11-14 (Month 6, first half - consolidation, scale and real data)
+### Added
+- Built-in NumPy Newton-Raphson power-flow backend (`Ieee14PowerFlow(backend="numpy")`, automatic
+  fallback): same admittance matrices as pandapower, agreement to 1e-7 pu incl. renewables and N-1.
+- IEEE-118 case (m6-t1): `GridMARLEnv(case="ieee118")`, weakest-bus-first cluster placement,
+  envelope-based ratings, `configs/env/ieee118.yaml`.
+- Action masking: `GridMARLEnv.action_mask()` comfort shield from each household's own state;
+  masked logits in `ppo_core`, masks in the trainer buffer; rule-based policy honours the mask.
+- Real data (m6-t4): `scripts/build_lcl_dataset.py` (Low Carbon London, 5,402 households with ACORN
+  groups), `govgridmarl.data.load_lcl`, `env.data.source=lcl`; UCI sub-meter shares.
+- Population decoupled from the training seed (`env.data.population`), `comfort_scale` (m6-t5).
+- `experiments/consolidate_month6.py`: nominal, heat-wave, communication-failure, N-1, transfer and
+  threshold-sensitivity evaluation from saved run configs; run scripts `run_phase2_month6{,b,c}.sh`;
+  `scripts/reproduce.sh` (m6-t7).
+- `test.html` six-month evaluation demo (`scripts/build_test_page.py`): journey, scoreboard,
+  load-flow slide, day replay, system map, evidence, roadmap. `CURRENT_STAGE.md`.
+- Docs: `docs/reports/phase2_milestone_report.md` (m6-t2/t6/t8), `docs/logs/month6_log.md`,
+  `docs/lit_notes/lit_refresh_2026-11.md` (m6-t10), `docs/logs/compute_environment_2026-11.md`.
+### Changed
+- Observations are built vectorised and cached (numerically identical); formatting via `ruff format`.
+- Thesis build finds a per-user pandoc and writes `thesis.docx`.
+### Validated (population 42, 20 protocol days)
+- Joint Lagrangian agent, 5 seeds x 500k steps: 15.24 +- 0.07 % peak cut, Jain (relative) 0.969,
+  0.000 violating hours - all three Phase-2 targets on 5/5 seeds. Unconstrained: 15.60 %, 0.296.
+- MAPPO + comfort mask: 15.47 %, 0.000 violations (3/3 seeds).
+- Phase-1 five-seed baselines (m3-t9): PPO 15.83, IPPO 15.80, MAPPO 15.60 % (rule-based 15.0 %).
+- Five synthetic populations: joint agent passes on 4; real London households: 11.5 % peak cut,
+  zero violations.
+- Learned constraint does not transfer (0.203 violating hours on unseen households, 0.216 at a
+  10 % tighter comfort limit); the mask stays at zero.
+- IEEE-118, 60 agents, 100k steps: mask learner 15.3 % peak cut, zero comfort violations; thermal
+  ratings on that case not yet calibrated.
+
 ## [0.5.0] - 2026-10-20 (Month 5 - safe RL & constraint satisfaction)
 ### Added
 - Safety constraints (m5-t1/t2): `safety/constraints.py` (voltage band, thermal loading,
