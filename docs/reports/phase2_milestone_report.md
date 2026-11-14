@@ -65,15 +65,16 @@ Consequence for the design: the learned constraint and the deterministic mask ar
 
 Environment: pandapower `case118`, 60 household-cluster agents (6,000 homes each, 294 MW residential peak, 7 % of the 4,242 MW system), clusters on the weakest load buses first, ratings at 1.1 × the envelope of the daily operating range, built-in NumPy Newton–Raphson at 2.7 ms per solve, 13 ms per environment step. One seed, 100k steps (≈ 70 min each at 345 steps/s).
 
-| learner | peak cut % | comfort violations | thermal violations | Jain relative |
-|---|---:|---:|---:|---:|
-| MAPPO + fairness shaping | 15.1 | 0.292 | 0.300 | 0.963 |
-| MAPPO + comfort mask | **15.3** | **0.000** | 0.300 | 0.953 |
-| joint Lagrangian | 12.9 | 0.000 | 0.292 | 0.918 |
+| learner | peak cut % | comfort violations | thermal violations | Jain relative | all three targets |
+|---|---:|---:|---:|---:|---|
+| MAPPO + fairness shaping | 15.1 | 0.292 | 0.000 | 0.963 | no |
+| MAPPO + comfort mask | **15.3** | **0.000** | 0.000 | 0.953 | **yes** |
+| joint Lagrangian | 13.0 | 0.000 | 0.000 | 0.918 | no (peak) |
 
-* Sixty agents learn on the 118-bus system with the same code and hyper-parameters; shared-parameter MAPPO scales without modification, and action masking gives zero comfort violations at full peak reduction.
-* The joint Lagrangian is slower to recover peak reduction at this budget (12.9 % after 100k steps).
-* Thermal ratings on this case are **not yet calibrated**: 30 % of hours exceed a rating under every policy, because all load variation is absorbed at one slack bus. Distributed slack or per-branch ratings from the case data are needed before thermal results on IEEE-118 can be interpreted.
+* Sixty agents learn on the 118-bus system with the same code and hyper-parameters; shared-parameter MAPPO scales without modification, and the mask learner meets all three Phase-2 targets there (one seed).
+* The joint Lagrangian is slower to recover peak reduction at this budget (13.0 % after 100k steps).
+* Nominal days have no thermal or voltage violation (max loading 0.96). Under the heat wave 58 % of hours exceed a rating for every policy, as on IEEE-14.
+* **Solver validation.** On `case118` LightSim2Grid's pandapower import does not reproduce pandapower (voltages differ by 0.014 pu, branch loadings by up to 0.28), while the built-in NumPy solver matches it to 10⁻¹¹. The environment therefore always uses the NumPy solver for IEEE-118. A first evaluation on 14 Nov that had silently picked LightSim2Grid showed 30 % thermal violations; that number was a solver artefact and is withdrawn.
 
 **Decision (m6-t2):** IEEE-118 stays in the thesis as a *scale demonstration* (one table: learnability, step time, mask result) and is not a dependency of any gate, as stated in the proposal ("stretch goal, not a dependency"). Phase 3 and 4 experiments run on IEEE-14. Estimated cost of a full five-seed 118-bus study: ≈ 30 laptop-hours per configuration, deferred to future work.
 

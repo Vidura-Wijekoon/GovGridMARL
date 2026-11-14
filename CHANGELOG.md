@@ -33,8 +33,12 @@ All notable changes to this project are documented here. Format based on
   zero violations.
 - Learned constraint does not transfer (0.203 violating hours on unseen households, 0.216 at a
   10 % tighter comfort limit); the mask stays at zero.
-- IEEE-118, 60 agents, 100k steps: mask learner 15.3 % peak cut, zero comfort violations; thermal
-  ratings on that case not yet calibrated.
+- IEEE-118, 60 agents, 100k steps: mask learner 15.3 % peak cut, zero violations, Jain 0.95
+  (all three targets, one seed); joint Lagrangian 13.0 %.
+### Fixed
+- IEEE-118 always uses the NumPy solver: LightSim2Grid's pandapower import differs from pandapower
+  on case118 (0.014 pu in voltage, up to 0.28 in branch loading), which produced spurious thermal
+  violations in a first evaluation.
 
 ## [0.5.0] - 2026-10-20 (Month 5 - safe RL & constraint satisfaction)
 ### Added

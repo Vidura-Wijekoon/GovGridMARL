@@ -327,6 +327,11 @@ class Ieee14PowerFlow:
         self.n_bus = len(self.net.bus)
         self._line_rating = self.net.line.max_i_ka.values.copy()
         self._trafo_rating = trafo_rating
+        if case != "ieee14" and backend in ("auto", "lightsim"):
+            # LightSim2Grid's pandapower import does not reproduce case118 (voltages differ by
+            # 1e-2 pu, branch loadings by up to 0.28 - checked 14 Nov 2026); the NumPy solver
+            # matches pandapower to 1e-11 there, so larger cases always use it.
+            backend = "numpy"
         self.backend = backend
         self._gm = None
         if backend in ("auto", "lightsim"):

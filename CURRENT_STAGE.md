@@ -35,7 +35,7 @@ Reference population, 20 held-out days, mean over seeds:
 * **Real London households:** zero violations, but an 11.5 % peak cut. Real evening demand is a flat plateau.
 * **Stress tests:** heat wave, line outages and lost signals leave comfort violations at or near zero.
 * **The learned constraint does not transfer.** On unseen households or a 10 % tighter comfort limit it violates in 20–25 % of hours; the action mask stays at zero. The two are used together from here on.
-* **IEEE-118, 60 agents:** the mask learner reaches 15.3 % with zero comfort violations; thermal ratings on that case are not yet calibrated. Kept as a scale demonstration only.
+* **IEEE-118, 60 agents:** the mask learner meets all three targets (15.3 % peak cut, zero violations, Jain 0.95; one seed). Kept as a scale demonstration only.
 * **Fairness:** equal-kWh burden is infeasible on this population (at most a 9 % peak cut at Jain 0.85), so fairness is measured on relative burden.
 
 Full detail: `docs/reports/phase2_milestone_report.md`. Presentation version: `test.html`.

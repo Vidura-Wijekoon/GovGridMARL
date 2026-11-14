@@ -86,6 +86,7 @@ def test_ieee118_nominal_day_is_feasible():
         n_households=20, case="ieee118", seed=0, homes_per_agent=6000, v_min=0.94, rating_factor=1.1
     )
     assert e._pf.n_bus == 118 and len(set(e.household_buses)) == 20
+    assert e._pf.backend == "numpy"  # LightSim2Grid is not validated on case118
     e.reset(seed=1, options={"day_scale": 1.0})
     lm = []
     while e.agents:

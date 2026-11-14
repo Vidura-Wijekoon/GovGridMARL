@@ -35,7 +35,7 @@ Also closed: **m3-t9** five-seed Phase-1 baselines (`results/tables/phase1_five_
 ## Known issues / open items
 
 * Real London households reach an 11.5 % peak cut; the 15 % target is not met there.
-* IEEE-118 thermal ratings need distributed slack or case-specific ratings.
+* IEEE-118 evidence is one seed at 100k steps. LightSim2Grid does not reproduce pandapower on case118, so the NumPy solver is mandatory there (a first evaluation with LightSim2Grid wrongly showed 30 % thermal violations).
 * The convergence rule does not suit constrained runs (multiplier drift).
 * "Fairness-First AI in Demand Response" (IITCEE 2026, Jain 0.65 → 0.92) must be read in full before the novelty claim.
 * Supervisor meeting outcomes #3 and #4 are still blank; no notes exist for 14 Oct, 28 Oct or 11 Nov.
