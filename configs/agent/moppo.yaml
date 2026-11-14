@@ -18,3 +18,4 @@ lambda_max: 8.0          # preferences lambda ~ U(0, lambda_max) per episode
 eval_lambda: 2.0         # preference used by the in-training evaluation
 grid_prob: 0.3           # share of episodes drawn from lambda_grid instead of U(0, lambda_max)
 lambda_grid: [0.0, 0.5, 1.0, 2.0, 4.0, 8.0]
+action_mask: false          # true = comfort shield via env.action_mask() (m6-t1)

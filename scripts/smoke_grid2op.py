@@ -135,10 +135,7 @@ def main() -> int:
     log(f"Creating {ENV_NAME} ({mode}) ...")
     t0 = time.perf_counter()
     env = make_sandbox(ENV_NAME, test=args.test_env)
-    log(
-        f"Env created in {time.perf_counter() - t0:.2f} s "
-        f"| backend: {type(env.backend).__name__}"
-    )
+    log(f"Env created in {time.perf_counter() - t0:.2f} s | backend: {type(env.backend).__name__}")
     n_chronics = len(env.chronics_handler.subpaths)
     log(f"Chronics      : {n_chronics} scenario folder(s)")
 

@@ -15,4 +15,6 @@ matplotlib
 pyyaml
 tqdm
 markdown
+openpyxl
+inflate64
 rich

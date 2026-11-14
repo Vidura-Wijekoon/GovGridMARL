@@ -1,4 +1,4 @@
-.PHONY: help setup install lint format test cov train smoke dashboard clean validate-env baselines evaluate show phase2-m4 pareto phase2-m5 evaluate-phase2 thesis
+.PHONY: help setup install lint format test cov train smoke dashboard clean validate-env baselines evaluate show phase2-m4 pareto phase2-m5 evaluate-phase2 thesis month6 consolidate reproduce lcl-data
 
 help:
 	@echo "setup    - create conda env and install package (scripts/setup_env.sh)"
@@ -19,6 +19,10 @@ help:
 	@echo "phase2-m5- Month-5 runs: unconstrained / Lagrangian / PID / joint / lr sweep (m5-t3..t10)"
 	@echo "evaluate-phase2 - ablation, joint targets, stress + N-1 tests, safety figures (m5-t9/t11-t13)"
 	@echo "thesis   - build docs/thesis/build/thesis.{md,html[,docx,pdf]} (m1-t12)"
+	@echo "lcl-data - build household profiles from the Low Carbon London trial (real data, m6-t4)"
+	@echo "month6   - five-seed confirmation, populations, mask shield, IEEE-118, LCL runs"
+	@echo "consolidate - Month-6 robustness / sensitivity / results pack (m6-t3..t6)"
+	@echo "reproduce - one-command rerun of all experiments (m6-t7; scripts/reproduce.sh [stages])"
 	@echo "clean    - remove caches and build artefacts"
 
 setup:
@@ -81,3 +85,17 @@ evaluate-phase2:
 
 thesis:
 	python scripts/build_thesis.py
+
+lcl-data:
+	python scripts/build_lcl_dataset.py
+
+month6:
+	bash scripts/run_phase2_month6.sh
+	bash scripts/run_phase2_month6b.sh
+	bash scripts/run_phase2_month6c.sh
+
+consolidate:
+	python experiments/consolidate_month6.py
+
+reproduce:
+	bash scripts/reproduce.sh

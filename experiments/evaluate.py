@@ -217,8 +217,8 @@ def main() -> int:
             else f"{r[f'{m}_mean']:.{p}f}"
         )  # noqa: E731
         md.append(
-            f"| {r.policy} | {int(r.n_seeds)} | {f('return',3)} | {f('peak_reduction_pct',1)} | "
-            f"{f('cost_total',0)} | {f('jain_index',3)} | {f('violation_rate',2)} | {f('energy_shed_mwh',1)} |"
+            f"| {r.policy} | {int(r.n_seeds)} | {f('return', 3)} | {f('peak_reduction_pct', 1)} | "
+            f"{f('cost_total', 0)} | {f('jain_index', 3)} | {f('violation_rate', 2)} | {f('energy_shed_mwh', 1)} |"
         )
     (tab_dir / "benchmark.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))

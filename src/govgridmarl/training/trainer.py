@@ -88,6 +88,10 @@ class Trainer:
         )
         self.C = len(self.cost_names)
         self._w = dict(getattr(e, "w", {}))
+        # action masking (m6-t1): agent config ``action_mask: true`` + env.action_mask()
+        self.use_mask = bool(agent.cfg.extra.get("action_mask", False)) and hasattr(
+            e, "action_mask"
+        )
         self._metrics_path = self.run_dir / "metrics.csv"
         self._eval_path = self.run_dir / "eval.csv"
         self.history: list[dict[str, Any]] = []
@@ -106,6 +110,7 @@ class Trainer:
         self._ep_costs = np.zeros((self.n_envs, self.N, max(1, self.C)))
         self._finished: list[dict[str, Any]] = []
         self._lam = self.agent.sample_lambda(self.n_envs) if self.mo else None
+        self._mask = np.stack([env.action_mask() for env in self.envs]) if self.use_mask else None
         self._pref = self.agent.pref_vector(self._lam) if self.mo else None
 
     def _reward_vec(self, info: dict, rew: dict) -> np.ndarray:
@@ -138,6 +143,8 @@ class Trainer:
             "rewards": np.zeros(vshape, np.float32),
             "dones": np.zeros((T, E), np.float32),
         }
+        if self.use_mask:
+            buf["masks"] = np.zeros((T, E, N, self.agent.n_actions), bool)
         if self.mo:
             buf["pref"] = np.zeros((T, E, self.agent.pref_dim), np.float32)
             buf["lam"] = np.zeros((T, E), np.float32)
@@ -146,7 +153,11 @@ class Trainer:
             buf["cost_values"] = np.zeros((T, E, N, C), np.float32)
         ep_cost_sums: list[np.ndarray] = []
         for t in range(T):
-            actions, logp, values = self.agent.act(self._obs, self._state, pref=self._pref)
+            actions, logp, values = self.agent.act(
+                self._obs, self._state, pref=self._pref, mask=self._mask
+            )
+            if self.use_mask:
+                buf["masks"][t] = self._mask
             buf["obs"][t], buf["state"][t] = self._obs, self._state
             buf["actions"][t], buf["logp"][t], buf["values"][t] = actions, logp, values
             if self.mo:
@@ -187,6 +198,8 @@ class Trainer:
                         self._pref[k] = self.agent.pref_vector(self._lam[k : k + 1])[0]
                 self._obs[k] = _stack_obs(obs, self.agents_list)
                 self._state[k] = env.state()
+                if self.use_mask:
+                    self._mask[k] = env.action_mask()
         last_values = self.agent.values(self._obs, self._state, self._pref)
         adv, ret = compute_gae(
             buf["rewards"], buf["values"], buf["dones"], last_values, self.gamma, self.lam
@@ -223,7 +236,13 @@ class Trainer:
             total = np.zeros(self.N)
             while env.agents:
                 o = _stack_obs(obs, self.agents_list)
-                a, _, _ = self.agent.act(o, env.state(), deterministic=deterministic, pref=pref)
+                a, _, _ = self.agent.act(
+                    o,
+                    env.state(),
+                    deterministic=deterministic,
+                    pref=pref,
+                    mask=env.action_mask() if self.use_mask else None,
+                )
                 obs, rew, _, _, info = env.step(
                     {ag: int(a[i]) for i, ag in enumerate(self.agents_list)}
                 )
@@ -235,6 +254,8 @@ class Trainer:
         self._obs[0] = _stack_obs(obs, self.agents_list)
         self._state[0] = env.state()
         self._ep_returns[0] = 0.0
+        if self.use_mask:
+            self._mask[0] = env.action_mask()
         return {
             "eval_return": float(np.mean(rets)),
             "eval_peak_reduction_pct": float(np.mean([e["peak_reduction_pct"] for e in eps])),

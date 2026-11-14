@@ -40,8 +40,16 @@ def build_env_fn(cfg: DictConfig):
     rw = OmegaConf.to_container(cfg.reward, resolve=True).get("weights", {})
     n, h, seed = int(e["n_households"]), int(e.get("horizon", 24)), int(cfg.seed)
     dataset = None
+    population = data.get("population")
     if data.get("source", "synthetic") != "synthetic":
-        dataset = load_dataset(data["source"], n, h, seed, data.get("path"))
+        dataset = load_dataset(
+            data["source"], n, h, seed if population is None else int(population), data.get("path")
+        )
+    elif population is not None:
+        # m6-t4: household population decoupled from the training seed (protocol section 7)
+        from govgridmarl.data import generate_profiles
+
+        dataset = generate_profiles(n, h, seed=int(population))
 
     def _fn():
         return GridMARLEnv(seed=seed, reward_weights=rw, dataset=dataset, **e)

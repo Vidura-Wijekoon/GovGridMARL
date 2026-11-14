@@ -140,8 +140,7 @@ def main() -> int:
     max_load = float(max(line_load.max(), trafo_load.max()))
     bal = power_balance(net)
     checks = {
-        f"all bus voltages in [{VM_MIN}, {VM_MAX}] pu "
-        f"(got {vmin:.4f}..{vmax:.4f})": VM_MIN <= vmin
+        f"all bus voltages in [{VM_MIN}, {VM_MAX}] pu (got {vmin:.4f}..{vmax:.4f})": VM_MIN <= vmin
         and vmax <= VM_MAX,
         f"no branch overloaded (<{LOADING_MAX:.0f}%, max {max_load:.1f}%)": max_load < LOADING_MAX,
         f"active power balance closes (mismatch {bal['mismatch_p_mw']:.2e} MW)": abs(

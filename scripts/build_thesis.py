@@ -78,7 +78,9 @@ def build_markdown(spec: dict, out_dir: Path) -> Path:
         number = (
             ""
             if ch.get("unnumbered")
-            else f"{i}. " if ch.get("number") is None else f"{ch['number']}. "
+            else f"{i}. "
+            if ch.get("number") is None
+            else f"{ch['number']}. "
         )
         # demote headings so chapter titles are level 1 and sections level 2
         body = re.sub(r"^(#{1,5}) ", lambda m: "#" * (len(m.group(1)) + 1) + " ", body, flags=re.M)

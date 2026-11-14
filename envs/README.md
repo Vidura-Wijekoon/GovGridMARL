@@ -11,5 +11,6 @@ core `govgridmarl` library.
 
 ```python
 from govgrid_envs import GridMARLEnv
+
 env = GridMARLEnv(n_households=14, case="ieee14", horizon=24, seed=42)
 ```

@@ -13,3 +13,4 @@ hidden: [128, 128]
 share_params: true
 normalize_advantage: true
 value_clip: true
+action_mask: false          # true = comfort shield via env.action_mask() (m6-t1)

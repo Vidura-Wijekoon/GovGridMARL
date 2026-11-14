@@ -50,6 +50,7 @@ where = ["src", "envs"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["slow: builds the IEEE-118 network (about 15 s)"]
 pythonpath = ["src", "envs"]
 
 [tool.ruff]

@@ -194,11 +194,14 @@ class PPOFamilyAgent(BaseAgent):
     def default_pref(self, B: int) -> torch.Tensor:  # pragma: no cover - MOPPO overrides
         return torch.zeros(B, self.pref_dim, device=self.device)
 
-    def _forward(self, obs, state, pref=None, with_costs: bool = False):
+    def _forward(self, obs, state, pref=None, with_costs: bool = False, mask=None):
         a_in, c_in = self._inputs(obs, state, pref)
         if self.cfg.share_params:
             net = self.nets[0]
-            out = (net.dist(a_in), net.value(c_in))
+            logits = net.actor(a_in)
+            if mask is not None:  # action masking (m6-t1): forbidden levels get ~zero probability
+                logits = logits.masked_fill(~mask, -1e9)
+            out = (Categorical(logits=logits), net.value(c_in))
             return out + ((net.cost_value(c_in),) if with_costs else ())
         logits, values, costs = [], [], []
         for i, net in enumerate(self.nets):
@@ -206,7 +209,10 @@ class PPOFamilyAgent(BaseAgent):
             values.append(net.value(c_in[:, i]))
             if with_costs:
                 costs.append(net.cost_value(c_in[:, i]))
-        out = (Categorical(logits=torch.stack(logits, 1)), torch.stack(values, 1))
+        lg = torch.stack(logits, 1)
+        if mask is not None:
+            lg = lg.masked_fill(~mask, -1e9)
+        out = (Categorical(logits=lg), torch.stack(values, 1))
         return out + ((torch.stack(costs, 1),) if with_costs else ())
 
     def _pref_tensor(self, pref, B: int):
@@ -217,7 +223,7 @@ class PPOFamilyAgent(BaseAgent):
 
     # --------------------------------------------------------------- act
     @torch.no_grad()
-    def act(self, observation, state=None, deterministic: bool = False, pref=None):
+    def act(self, observation, state=None, deterministic: bool = False, pref=None, mask=None):
         """observation (N, obs_dim) or (B, N, obs_dim); returns actions, logp, values.
 
         ``pref`` (B, pref_dim) is the preference input of preference-conditioned
@@ -228,7 +234,11 @@ class PPOFamilyAgent(BaseAgent):
         squeeze = obs.dim() == 2
         if squeeze:
             obs, st = obs.unsqueeze(0), st.unsqueeze(0)
-        dist, values = self._forward(obs, st, self._pref_tensor(pref, obs.shape[0]))
+        m = None
+        if mask is not None:
+            m = torch.as_tensor(np.asarray(mask), dtype=torch.bool, device=self.device)
+            m = m.unsqueeze(0) if m.dim() == 2 else m
+        dist, values = self._forward(obs, st, self._pref_tensor(pref, obs.shape[0]), mask=m)
         actions = dist.probs.argmax(-1) if deterministic else dist.sample()
         logp = dist.log_prob(actions)
         out = (actions.cpu().numpy(), logp.cpu().numpy(), values.cpu().numpy())
@@ -261,13 +271,12 @@ class PPOFamilyAgent(BaseAgent):
         actions (M, N), logp (M, N), values (M, N), advantages (M, N), returns (M, N).
         """
         cfg = self.cfg
-        to = lambda k, dt=torch.float32: torch.as_tensor(
-            batch[k], dtype=dt, device=self.device
-        )  # noqa: E731
+        to = lambda k, dt=torch.float32: torch.as_tensor(batch[k], dtype=dt, device=self.device)  # noqa: E731
         obs, state = to("obs"), to("state")
         actions, old_logp, old_values = to("actions", torch.long), to("logp"), to("values")
         adv, ret = to("advantages"), to("returns")
         pref = to("pref") if ("pref" in batch and self.pref_dim) else None
+        masks = to("masks", torch.bool) if "masks" in batch else None
         adv = self._shape_advantage(batch, adv)
         if cfg.normalize_advantage:
             adv = (adv - adv.mean()) / (adv.std() + 1e-8)
@@ -286,7 +295,10 @@ class PPOFamilyAgent(BaseAgent):
             for s in range(0, M, mb):
                 idx = perm[s : s + mb]
                 dist, values = self._forward(
-                    obs[idx], state[idx], None if pref is None else pref[idx]
+                    obs[idx],
+                    state[idx],
+                    None if pref is None else pref[idx],
+                    mask=None if masks is None else masks[idx],
                 )
                 logp = dist.log_prob(actions[idx])
                 ratio = torch.exp(logp - old_logp[idx])

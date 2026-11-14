@@ -153,9 +153,7 @@ def main() -> int:
     check("stressed day: DR relieves loading", mx_dr < mx, f"({mx:.2f} -> {mx_dr:.2f})")
 
     # 4. fairness signal
-    one = lambda e, o: {
-        a: (e.n_levels - 1 if a == "household_0" else 0) for a in e.agents
-    }  # noqa: E731
+    one = lambda e, o: {a: (e.n_levels - 1 if a == "household_0" else 0) for a in e.agents}  # noqa: E731
     _, infos = rollout(env, one, seed=100)
     j = infos[-1]["episode"]["jain_index"]
     check("single-agent burden -> Jain = 1/N", abs(j - 1 / env.n_households) < 1e-6, f"(J={j:.4f})")

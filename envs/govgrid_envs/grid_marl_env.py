@@ -190,11 +190,12 @@ class GridMARLEnv(ParallelEnv):
         fairness_basis: str = "kwh",
         fairness_target: float = 0.85,
         fairness_target_basis: str = "fraction",
+        comfort_scale: float = 1.0,
         contingency: int | None = None,
         render_mode: str | None = None,
     ) -> None:
-        if case != "ieee14":
-            raise NotImplementedError("Only case='ieee14' is implemented (IEEE-118 is task m6-t*)")
+        if case not in ("ieee14", "ieee118"):
+            raise NotImplementedError("case must be 'ieee14' or 'ieee118' (m6-t1)")
         self.n_households = int(n_households)
         self.case = case
         self.horizon = int(horizon)
@@ -241,6 +242,8 @@ class GridMARLEnv(ParallelEnv):
         self.group_ids = np.array([GROUPS.index(g) for g in self.groups])
         self.comfort_tol = np.array([m.get("comfort_tol", 0.4) for m in self.dataset.meta])
         self.vulnerable = np.array(self.dataset.vulnerable, dtype=bool)  # m4-t2
+        self.comfort_scale = float(comfort_scale)  # m6-t5 threshold sensitivity
+        self.comfort_tol = self.comfort_tol * self.comfort_scale
         self.dt = self.dataset.dt_hours
         self.price = self.dataset.price
         self.pv = self.dataset.pv_kw
@@ -259,7 +262,16 @@ class GridMARLEnv(ParallelEnv):
         if self.use_power_flow:
             from govgrid_envs.ieee14 import Ieee14PowerFlow, background_shape
 
-            self._pf = Ieee14PowerFlow(self.n_households, self.rating_factor, backend=pf_backend)
+            nominal = None
+            if case != "ieee14":  # ratings sized with the clusters at their evening-peak load
+                nominal = self.dataset.base_kw.max(axis=1) * self.homes_per_agent / 1000.0
+            self._pf = Ieee14PowerFlow(
+                self.n_households,
+                self.rating_factor,
+                backend=pf_backend,
+                case=case,
+                nominal_household_mw=nominal,
+            )
             self._pf.set_contingency(contingency)
             self._bg_shape = background_shape(self.horizon)
             self.household_buses = list(self._pf.household_buses)
@@ -267,8 +279,10 @@ class GridMARLEnv(ParallelEnv):
             from govgrid_envs.ieee14 import household_bus_map
 
             self._bg_shape = np.ones(self.horizon)
-            self.household_buses = household_bus_map(self.n_households)
+            self.household_buses = household_bus_map(self.n_households, case)
 
+        self._bus_idx = np.asarray(self.household_buses, dtype=int)
+        self._obs_cache = None
         self._rng = np.random.default_rng(seed)
         self._setup_generation_mix()
         self._obs_dim = 14 + len(GROUPS)
@@ -430,11 +444,7 @@ class GridMARLEnv(ParallelEnv):
 
         self._t += 1
         done = self._t >= self.horizon
-        obs = (
-            self._all_obs()
-            if not done
-            else {a: self._obs(i) for i, a in enumerate(self.possible_agents)}
-        )
+        obs = self._all_obs()
         rewards = {a: float(rewards_vec[i]) for i, a in enumerate(self.possible_agents)}
         terminations = {a: False for a in self.possible_agents}
         truncations = {a: done for a in self.possible_agents}
@@ -501,6 +511,26 @@ class GridMARLEnv(ParallelEnv):
             raise RuntimeError("contingencies need the power flow (use_power_flow=True)")
         self._pf.set_contingency(line_idx)
 
+    def action_mask(self) -> np.ndarray:
+        """(N, n_levels) boolean mask of curtailment levels that keep comfort satisfied.
+
+        Level k is allowed for household i iff choosing it now leaves the daily
+        curtailed share within the comfort bound, ``(B_i + kappa_k f_i dt) /
+        (F_i + f_i dt) <= theta_i``. Level 0 is always allowed. The mask uses only
+        the household's own state, so it can run on the edge device (the
+        "action masking" of the proposal's constrained-MARL block; a deterministic
+        shield, in contrast to the learned Lagrangian constraint).
+        """
+        t = min(self._t, self.horizon - 1)
+        flex = self._flex[:, t]
+        kappa = np.arange(self.n_levels) / max(1, self.n_levels - 1) * self.max_curtail
+        burden = self._burden[:, None] + kappa[None, :] * flex[:, None] * self.dt
+        cap = (self._flex_energy + flex * self.dt)[:, None]
+        # strict margin: an exact tie can round to a positive cost in comfort_cost()
+        ok = burden <= self.comfort_tol[:, None] * np.maximum(cap, 1e-9) * (1.0 - 1e-9) - 1e-12
+        ok[:, 0] = True
+        return ok
+
     def _jain_frac(self) -> float:
         fr = burden_fraction(self._burden, self._flex_energy)
         return float(jain_index(fr.tolist())) if fr.sum() > 0 else 1.0
@@ -555,47 +585,52 @@ class GridMARLEnv(ParallelEnv):
         else:  # treat divergence as a hard violation (blackout proxy)
             self._last_grid = {"vm_min": 0.0, "vm_max": 1.0, "loading_max": 2.0, "converged": False}
 
-    def _obs(self, i: int) -> np.ndarray:
+    def _obs_matrix(self) -> np.ndarray:
+        """All local observations at once, (N, obs_dim) float32 (cached until the state changes)."""
+        key = (self._episode_count, self._t, id(self._last_pf), float(self._burden.sum()))
+        if self._obs_cache is not None and self._obs_cache[0] == key:
+            return self._obs_cache[1]
+        n = self.n_households
         t = min(self._t, self.horizon - 1)
         tn = min(self._t + 1, self.horizon - 1)
         g = self._last_grid
-        base, flex = self._base[i, t], self._flex[i, t]
+        base, flex = self._base[:, t], self._flex[:, t]
         burden_frac = self._burden / np.maximum(self._flex_energy, 1e-9)
-        bus = self.household_buses[i]
-        vm_bus = (
-            float(self._last_pf.vm_pu[bus])
-            if (self._last_pf is not None and self._last_pf.converged)
-            else 1.0
-        )
+        if self._last_pf is not None and self._last_pf.converged:
+            vm_bus = np.asarray(self._last_pf.vm_pu)[self._bus_idx]
+        else:
+            vm_bus = np.ones(n)
         agg = (
             float(self._served.mean() / self._p_ref_home)
             if self._t > 0
             else float(self._base[:, 0].mean() / self._p_ref_home)
         )
-        vec = [
-            np.sin(2 * np.pi * t / self.horizon),
-            np.cos(2 * np.pi * t / self.horizon),
-            (base - flex) / self._p_ref_home,
-            flex / self._p_ref_home,
-            self._base[i, tn] / self._p_ref_home,
-            self.price[t] / 0.4,
-            self.price[tn] / 0.4,
-            self.pv[t] / max(self.pv.max(), 1e-9),
-            (vm_bus - 1.0) * 20.0,
-            g["loading_max"],
-            agg,
-            burden_frac[i],
-            burden_frac[i] - burden_frac.mean(),
-            self._prev_action[i],
-        ]
-        onehot = np.zeros(len(GROUPS))
-        onehot[self.group_ids[i]] = 1.0
-        return np.clip(np.concatenate([np.asarray(vec, dtype=np.float32), onehot]), -5, 5).astype(
-            np.float32
-        )
+        mat = np.zeros((n, self._obs_dim), dtype=np.float64)
+        mat[:, 0] = np.sin(2 * np.pi * t / self.horizon)
+        mat[:, 1] = np.cos(2 * np.pi * t / self.horizon)
+        mat[:, 2] = (base - flex) / self._p_ref_home
+        mat[:, 3] = flex / self._p_ref_home
+        mat[:, 4] = self._base[:, tn] / self._p_ref_home
+        mat[:, 5] = self.price[t] / 0.4
+        mat[:, 6] = self.price[tn] / 0.4
+        mat[:, 7] = self.pv[t] / max(self.pv.max(), 1e-9)
+        mat[:, 8] = (vm_bus - 1.0) * 20.0
+        mat[:, 9] = g["loading_max"]
+        mat[:, 10] = agg
+        mat[:, 11] = burden_frac
+        mat[:, 12] = burden_frac - burden_frac.mean()
+        mat[:, 13] = self._prev_action
+        mat[np.arange(n), 14 + self.group_ids] = 1.0
+        out = np.clip(mat.astype(np.float32), -5, 5).astype(np.float32)
+        self._obs_cache = (key, out)
+        return out
+
+    def _obs(self, i: int) -> np.ndarray:
+        return self._obs_matrix()[i].copy()
 
     def _all_obs(self) -> dict[str, np.ndarray]:
-        return {a: self._obs(i) for i, a in enumerate(self.possible_agents)}
+        m = self._obs_matrix()
+        return {a: m[i].copy() for i, a in enumerate(self.possible_agents)}
 
     def state(self) -> np.ndarray:
         """Global state for centralised critics: concat of all local obs + grid summary."""
@@ -603,9 +638,7 @@ class GridMARLEnv(ParallelEnv):
         grid = np.array(
             [g["vm_min"] - 1.0, g["vm_max"] - 1.0, g["loading_max"]], dtype=np.float32
         ) * [20, 20, 1]
-        return np.concatenate([self._obs(i) for i in range(self.n_households)] + [grid]).astype(
-            np.float32
-        )
+        return np.concatenate([self._obs_matrix().reshape(-1), grid]).astype(np.float32)
 
     def episode_summary(self) -> dict[str, Any]:
         res = np.asarray(self._res_profile)

@@ -45,7 +45,7 @@ class RuleBasedDR(BaseAgent):
         self.peak_load_frac, self.budget = float(peak_load_frac), float(budget)
 
     # obs layout: see GridMARLEnv docstring (price_now = idx 5, agg = idx 10, burden = idx 11)
-    def act(self, observation, state=None, deterministic: bool = True, pref=None):
+    def act(self, observation, state=None, deterministic: bool = True, pref=None, mask=None):
         obs = np.asarray(observation)
         squeeze = obs.ndim == 2
         if squeeze:
@@ -71,7 +71,7 @@ class NoControl(BaseAgent):
     mode = "none"
     team_reward = False
 
-    def act(self, observation, state=None, deterministic: bool = True, pref=None):
+    def act(self, observation, state=None, deterministic: bool = True, pref=None, mask=None):
         obs = np.asarray(observation)
         shape = obs.shape[:-1]
         z = np.zeros(shape, dtype=np.int64)

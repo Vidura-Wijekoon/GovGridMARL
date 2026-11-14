@@ -25,3 +25,4 @@ multiplier_init: 0.0
 multiplier_ema: 0.0
 cost_value_coef: 0.5
 cost_signal: indicator                      # indicator (violating hours) | magnitude (m5-t5 tuning)
+action_mask: false          # true = comfort shield via env.action_mask() (m6-t1)

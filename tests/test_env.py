@@ -172,6 +172,42 @@ def test_backends_agree():
     assert np.allclose(ra.line_loading, rb.line_loading, atol=2e-2)  # from-side vs max-side current
 
 
+def test_numpy_backend_matches_pandapower():
+    """Built-in Newton-Raphson reproduces pandapower incl. renewables and an N-1 outage."""
+    from govgrid_envs.ieee14 import Ieee14PowerFlow
+
+    a = Ieee14PowerFlow(8, backend="pandapower")
+    b = Ieee14PowerFlow(8, backend="numpy")
+    rng = np.random.default_rng(0)
+    for k in range(6):
+        p = rng.uniform(0.5, 4.0, 8)
+        pv = rng.uniform(0.0, 3.0, 11) if k % 2 else None
+        wind = 20.0 * (k % 3)
+        ra, rb = (
+            a.solve(p, 1.0 + 0.1 * k, pv_mw=pv, wind_mw=wind),
+            b.solve(p, 1.0 + 0.1 * k, pv_mw=pv, wind_mw=wind),
+        )
+        assert ra.converged and rb.converged
+        assert np.allclose(ra.vm_pu, rb.vm_pu, atol=1e-7)
+        assert np.allclose(ra.line_loading, rb.line_loading, atol=1e-6)
+        assert np.allclose(ra.trafo_loading, rb.trafo_loading, atol=1e-6)
+        assert ra.slack_p_mw == pytest.approx(rb.slack_p_mw, abs=1e-5)
+        assert ra.losses_mw == pytest.approx(rb.losses_mw, abs=1e-5)
+        assert ra.ext_grid_p_mw == pytest.approx(rb.ext_grid_p_mw, abs=1e-5)
+    for line in (0, 12):
+        a.set_contingency(line)
+        b.set_contingency(line)
+        p = np.full(8, 2.0)
+        ra, rb = a.solve(p, 1.0), b.solve(p, 1.0)
+        assert ra.converged == rb.converged
+        assert np.allclose(ra.vm_pu, rb.vm_pu, atol=1e-7)
+        live = np.arange(len(ra.line_loading)) != line
+        assert np.allclose(ra.line_loading[live], rb.line_loading[live], atol=1e-6)
+    b.set_contingency(None)
+    a.set_contingency(None)
+    assert np.allclose(a.solve(p, 1.0).vm_pu, b.solve(p, 1.0).vm_pu, atol=1e-7)
+
+
 # --- generation mix / energy share (supervisor request, Sep 2026) ----------------
 def test_renewable_share_zero_is_baseline():
     a = GridMARLEnv(n_households=6, seed=0, day_variability=0.0)
