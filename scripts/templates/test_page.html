@@ -300,7 +300,7 @@ function drawGrid() {
     + '<p class="ev">Nominal case check: ' + G.nominal.it + " iterations from a flat start; " + G.nominal.gen + " = " + G.nominal.load + " + " + G.nominal.loss + " MW; mismatch " + G.nominal.mis + " MW. The built-in solver agrees with pandapower to 10⁻⁷ pu. Residential clusters peak at " + G.scale.peak_mw + " MW, " + G.scale.share + " % of system peak.</p>";
   const b = G.buses[selBus], tname = { slack: "slack (reference) bus", PV: "generator bus, voltage held", PQ: "load bus" }[b.type] || b.type;
   $("#bus-panel").innerHTML = "<h3>" + b.name + " · " + tname + "</h3>"
-    + '<div class="kv"><span>Nominal voltage</span><b>' + b.kv + " kV</b><span>Voltage now</span><b>" + f.vm[selBus].toFixed(4) + " pu</b><span>Background load (nominal)</span><b>" + b.bg + " MW</b>"
+    + '<div class="kv"><span>Voltage level</span><b>' + (b.kv >= 1 ? b.kv + " kV" : "low-voltage side") + "</b><span>Voltage now</span><b>" + f.vm[selBus].toFixed(4) + " pu</b><span>Background load (nominal)</span><b>" + b.bg + " MW</b>"
     + "<span>Household clusters attached</span><b>" + (b.hh.length ? b.hh.length + " (" + b.hh.join(", ") + ")" : "none") + "</b>"
     + (b.dv != null ? "<span>Voltage change per +5 MW here</span><b>" + b.dv.toFixed(4) + " pu</b><span>Max-loading change per +5 MW here</span><b>" + (b.dl >= 0 ? "+" : "") + b.dl.toFixed(3) + "</b>" : "") + "</div>"
     + '<p class="ev">' + (b.hh.length ? "Clusters are attached to the electrically weakest load buses first: a +5 MW test at every load bus showed the low-voltage buses B9–B14 react several times more strongly than the 135 kV buses." : "No residential cluster on this bus.") + "</p>";

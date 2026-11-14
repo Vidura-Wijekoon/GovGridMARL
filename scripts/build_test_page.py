@@ -130,6 +130,7 @@ def main() -> int:
         seed=0,
         dataset=generate_profiles(14, 24, seed=42),
         reward_weights={"fairness": 2.0},
+        pf_backend="numpy",  # reports Newton-Raphson iterations
     )
     runs = REPO / "results" / "runs_m6"
 
