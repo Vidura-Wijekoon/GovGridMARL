@@ -1,3 +1,25 @@
-"""Explainable AI for agent decisions (Phase 3)."""
+"""Explainable AI for agent decisions (Phase 3, Month 8)."""
 
-__all__ = []
+from govgridmarl.explainability.shap_explainer import (
+    Explanation,
+    ShapExplainer,
+    deletion,
+    describe,
+    feature_groups,
+    fidelity_curve,
+    shapley_matrix,
+    subset_index,
+    sufficiency,
+)
+
+__all__ = [
+    "Explanation",
+    "ShapExplainer",
+    "deletion",
+    "describe",
+    "feature_groups",
+    "fidelity_curve",
+    "shapley_matrix",
+    "subset_index",
+    "sufficiency",
+]
