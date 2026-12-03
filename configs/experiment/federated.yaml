@@ -1,0 +1,20 @@
+# @package _global_
+# Phase-3 Month-7: federated IPPO with the comfort mask on IEEE-14 (m7-t1 .. m7-t11).
+#   python experiments/train.py +experiment=federated seed=0 run_tag=fed                      # FedAvg
+#   python experiments/train.py +experiment=federated agent.dp.enabled=true \
+#       agent.dp.target_epsilon=1.0 seed=0 run_tag=fed_dp_eps1                                # FedAvg + DP
+#   python experiments/train.py +experiment=federated agent=ippo agent.action_mask=true run_tag=cen_ippo   # centralised reference
+defaults:
+  - override /env: ieee14
+  - override /agent: ippo_fed
+  - override /reward: safety
+env:
+  data:
+    population: 42
+train:
+  total_timesteps: 600_000
+  n_envs: 32               # 128 household-days per client and round
+  eval_every: 25
+  checkpoint_every: 0
+tracking:
+  backend: none

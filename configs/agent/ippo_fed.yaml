@@ -1,0 +1,34 @@
+name: ippo_fed     # FedAvg over per-household IPPO learners, optional record-level DP (m7-t1 .. t6)
+_target_: govgridmarl.agents.make_agent
+lr: 3.0e-4
+gamma: 0.99
+gae_lambda: 0.95
+clip_eps: 0.2
+entropy_coef: 0.01
+value_coef: 0.5
+max_grad_norm: 0.5
+n_epochs: 10               # unused by the federated update (kept for config compatibility)
+n_minibatches: 4
+hidden: [64, 64]            # small on purpose: DP noise grows with the parameter count
+share_params: true         # one global model, id one-hot per client
+normalize_advantage: true  # client-local statistics (non-DP path only)
+value_clip: true
+action_mask: true          # comfort shield: local, deterministic, no data exchange
+# federated specifics
+local_epochs: 4            # local passes per round (non-DP path)
+local_minibatches: 4
+local_lr: 3.0e-4
+server_lr: 1.0
+episode_len: 24
+dp_seed: 0                 # seed of the privacy-noise generator
+dp:
+  enabled: false
+  target_epsilon: 1.0      # per household-day; noise multiplier is derived by the accountant
+  noise_multiplier: null   # set to override target_epsilon
+  delta: 1.0e-5
+  max_grad_norm: 5.0       # C: clip norm of one household-day's gradient (median norm is 6-8)
+  local_steps: 1           # K: DP-SGD steps per round (each record is used K times)
+  optimizer: sgd           # sgd | adam for the private local steps
+  lr: 0.3                  # SGD step; pilots at eps=1: 0.01-0.1 does not learn, 0.3 does, 1.0 collapses entropy
+  lr_decay: 1.0            # multiplicative decay of the private step per round (1.0 = constant)
+  adv_scale: 0.05          # fixed (data-independent) advantage scale in the DP path

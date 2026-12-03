@@ -8,6 +8,7 @@ Phase 2: MOPPO (multi-objective), Lagrangian / PID-Lagrangian constrained.
 from __future__ import annotations
 
 from govgridmarl.agents.base import BaseAgent
+from govgridmarl.agents.fed import FedIPPOAgent
 from govgridmarl.agents.ippo import IPPOAgent
 from govgridmarl.agents.lagrangian import (
     LagrangianController,
@@ -26,6 +27,7 @@ REGISTRY: dict[str, type[PPOFamilyAgent]] = {
     "moppo": MOPPOAgent,
     "mappo_lagrangian": MAPPOLagrangianAgent,
     "ppo_lagrangian": PPOLagrangianAgent,
+    "ippo_fed": FedIPPOAgent,
 }
 
 
@@ -55,6 +57,7 @@ __all__ = [
     "MAPPOLagrangianAgent",
     "PPOLagrangianAgent",
     "LagrangianController",
+    "FedIPPOAgent",
     "PPOConfig",
     "PPOFamilyAgent",
     "compute_gae",

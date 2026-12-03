@@ -1,10 +1,18 @@
+# Documentation of the Month-7 privacy configuration. The live values are in
+# configs/agent/ippo_fed.yaml (agent.dp.*) and configs/experiment/federated.yaml.
 name: dp_fedavg
 federated:
-  rounds: 100
-  clients_per_round: 14
-  aggregation: fedavg
+  clients: 14                 # one per household cluster, all participate in every round
+  aggregation: fedavg         # equal-weight mean of client model differences
+  local_epochs: 4
 differential_privacy:
-  enabled: true
-  target_epsilon: 1.0       # Phase 3 milestone: epsilon <= 1.0
+  unit: household-day         # one cluster's trajectory over one simulated day
+  mechanism: dp-sgd           # per-record clipping + Gaussian noise in the local update
+  target_epsilon: 1.0         # Phase-3 milestone: epsilon <= 1.0 (per household-day)
   delta: 1.0e-5
-  max_grad_norm: 1.0
+  max_grad_norm: 5.0
+  local_steps: 1
+  optimizer: sgd
+  lr: 0.3
+  household_days_per_client_round: 128
+  accountant: gaussian-rdp    # cross-checked against opacus.accountants.RDPAccountant

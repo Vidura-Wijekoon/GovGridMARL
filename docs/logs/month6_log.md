@@ -1,4 +1,4 @@
-# Month-6 Log — Consolidation & scale test (status at 14 Nov 2026)
+# Month-6 Log — Consolidation & scale test (status at 3 Dec 2026)
 
 **Period:** November 2026 (first half) · **Phase:** P2 Fairness & Safety · **Author:** Vidura
 
@@ -14,13 +14,13 @@
 | m6-t6 | Consolidate Phase-2 results | Done | `experiments/consolidate_month6.py`, `results/figures/month6_*.png` |
 | m6-t7 | Reproducibility scripts | Done | `scripts/reproduce.sh`, `make reproduce` |
 | m6-t8 | Phase-2 milestone report | Done | `docs/reports/phase2_milestone_report.md` |
-| m6-t9 | Code review & refactor | Partly | NumPy power-flow backend, vectorised observations, case generalisation; trainer review open |
+| m6-t9 | Code review & refactor | Done (3 Dec) | `docs/reports/code_review_m6.md`, shared `evaluation/stats.py`, NumPy power-flow backend, vectorised observations |
 | m6-t10 | Literature refresh | Done | `docs/lit_notes/lit_refresh_2026-11.md` |
-| m6-t11 | Workshop paper draft | Open | story: zero violations without peak loss; mask versus Lagrangian |
-| m6-t12 | Submission prep (optional) | Open | |
-| m6-t13 | Update Methods + Results chapters | Open | Chapters 3–5 need the Month-6 numbers |
-| m6-t14 | Back up & tag release | Open | CHANGELOG 0.6.0 written; tag after the gate review |
-| m6-t15 | Phase-2 gate review | Open | needs the supervisor |
+| m6-t11 | Workshop paper draft | Done (3 Dec) | `docs/papers/workshop_paper_draft.md`: learned constraints versus action masking |
+| m6-t12 | Submission prep (optional) | Partly | Word build of the draft exists; no venue chosen, needs the supervisor |
+| m6-t13 | Update Methods + Results chapters | Done (3 Dec) | Chapter 3 section 3.7, Chapter 4 section 4.7, Chapter 5 section 5.7 |
+| m6-t14 | Back up & tag release | Done (3 Dec) | tag `v0.6.0`, `backups/govgridmarl_v0.6.0.bundle` |
+| m6-t15 | Phase-2 gate review | Packet ready, sign-off open | `docs/reports/phase2_gate_review.md`; the decision is the supervisor's |
 
 Also closed: **m3-t9** five-seed Phase-1 baselines (`results/tables/phase1_five_seed.csv`).
 

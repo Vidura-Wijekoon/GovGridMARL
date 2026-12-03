@@ -34,6 +34,7 @@ dependencies = [
 # Heavy / research deps installed via environment.yml; grouped here for clarity.
 rl = ["torch", "pettingzoo", "grid2op", "pandapower"]
 xai = ["shap", "lime"]
+privacy = ["opacus"]  # only used to cross-check the privacy accountant in the tests
 track = ["hydra-core", "wandb", "mlflow"]
 dev = ["pytest", "pytest-cov", "ruff", "black", "mypy", "pre-commit", "markdown"]
 

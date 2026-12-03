@@ -81,6 +81,14 @@ def run(cfg: DictConfig) -> dict:
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
     agent = make_agent(name, obs_dim, state_dim, n_agents, n_actions, cfg=agent_cfg, device=device)
+    if cfg.get(
+        "init_from"
+    ):  # weights only: optimiser state, counters and privacy budget start fresh
+        import torch
+
+        ck = torch.load(REPO_ROOT / str(cfg.init_from), map_location=device, weights_only=False)
+        agent.nets.load_state_dict(ck["state_dict"])
+        log.info("initialised network weights from %s", cfg.init_from)
 
     run_dir = REPO_ROOT / str(cfg.get("run_root", "results/runs")) / name / f"seed{cfg.seed}"
     if cfg.get("run_tag"):

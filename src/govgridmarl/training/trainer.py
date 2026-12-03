@@ -208,6 +208,7 @@ class Trainer:
         if self.mo:
             adv = self.agent.scalarise(adv, buf["lam"][..., None])  # (T, E, N)
         flat["advantages"] = adv.reshape(T * E, N)
+        flat["rollout_shape"] = np.array([T, E])  # lets federated clients regroup household-days
         flat["returns"] = ret.reshape((T * E,) + ret.shape[2:])
         if C:
             last_c = self.agent.cost_values(self._obs, self._state, self._pref)

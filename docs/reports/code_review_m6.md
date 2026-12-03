@@ -1,6 +1,6 @@
 # Internal code review and refactor (task m6-t9)
 
-**Date:** 3 Dec 2026 · **Scope:** training pipeline (`training/trainer.py`, `agents/ppo_core.py`, `agents/lagrangian.py`), environment, evaluation scripts · **State reviewed:** v0.6.0 (62 tests, lint clean).
+**Date:** 3 Dec 2026 · **Scope:** training pipeline (`training/trainer.py`, `agents/ppo_core.py`, `agents/lagrangian.py`), environment, evaluation scripts · **State reviewed:** v0.6.0 (64 tests, lint clean).
 
 ## Refactors done
 
@@ -23,4 +23,4 @@
 
 ## Checks run
 
-`ruff check` clean; `pytest` 66 passed, 1 skipped (LightSim2Grid agreement test when the library is blocked); environment validation 14/14; CI workflow covers lint, tests, validation and two-update smokes for MAPPO, MOPPO and the constrained agent.
+`ruff check` clean; `pytest` 64 tests, all passing (the LightSim2Grid agreement test is skipped when the library is blocked); environment validation 14/14; CI workflow covers lint, tests, validation and two-update smokes for MAPPO, MOPPO and the constrained agent.
