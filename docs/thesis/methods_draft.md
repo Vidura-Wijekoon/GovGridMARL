@@ -75,3 +75,31 @@ Trend runs: 120k environment steps per learner and seed on a 2-vCPU cloud contai
 ## 3.6 Pre-registered targets (recap)
 
 Peak reduction ≥ 15 % against rule-based DR; Jain ≥ 0.85 (Phase 2); zero safety violations (Phase 2); ε ≤ 1.0 (Phase 3); 100 % explanation, gate and audit coverage (Phase 3). Where a target proves unreachable at laptop scale the full trade-off curve is reported against the pre-declared threshold.
+
+## 3.7 Additions made during Phase 2 (task m6-t13)
+
+### 3.7.1 Household population rule and real data
+
+The synthetic population is generated from a seed that is now independent of the training seed (`env.data.population`). The reference population for all Phase-2 and Phase-3 comparisons is population 42; four further synthetic populations are used for robustness. Policies are always evaluated on held-out *days* of the population they were trained on; evaluation on another population is reported separately as a transfer test (protocol §7).
+
+A real-data population complements the synthetic one. The Low Carbon London smart-meter trial (UK Power Networks, CC BY 4.0) provides half-hourly consumption for 5,567 London households from November 2011 to February 2014 together with the CACI ACORN group of each household. From 167.9 million readings we keep the 2013 winter weekdays and compute a mean daily profile per household (5,402 households with at least 40 valid days). Each agent is a cluster whose income group is drawn with the measured ACORN shares (Adversity 33 %, Comfortable 27 %, Affluent 40 %) and whose per-home profile is the mean of 40 real households of that group. Winter-weekday energy is 9.6 / 11.7 / 13.8 kWh per day for the three groups, the cluster load factor is 0.62 and the aggregate peak falls at 19:00. Only the split into flexible and inflexible load remains a modelling assumption (15 / 25 / 35 % by group). One sub-metered household (UCI "Individual household electric power consumption", 2.05 million valid minutes) gives a measured upper bound for that share: laundry plus water heating and air-conditioning account for 42.6 % of its energy.
+
+### 3.7.2 Power-flow solver and its validation
+
+Three interchangeable back-ends solve the same AC equations: pandapower's Newton–Raphson (reference), LightSim2Grid (compiled) and a dense NumPy Newton–Raphson written for this work, which takes the admittance matrices that pandapower builds and updates only the injections and, for outage studies, one branch. On IEEE-14 all three agree (NumPy to 10⁻⁷ pu in voltage and 10⁻⁶ in branch loading, including renewable injections and single-line outages). On IEEE-118 the NumPy solver matches pandapower to 10⁻¹¹ pu, whereas LightSim2Grid's import of the case differs by 0.014 pu in voltage and up to 0.28 in branch loading; the 118-bus environment therefore always uses the NumPy solver. Solve times are 0.2 ms (14 buses) and 2.7 ms (118 buses).
+
+### 3.7.3 Action mask
+
+Besides the learned constraints of Chapter 5 the environment exposes a deterministic mask. Before each decision, curtailment level $k$ is allowed for household $i$ only if choosing it keeps the day's curtailed share within the comfort bound, $(B^i_t+\kappa_k f^i_t\Delta t)/(F^i_t+f^i_t\Delta t)\le\theta_{g_i}$; level 0 is always allowed. Forbidden levels are removed from the policy's support during both training and execution. The mask needs only the household's own state and therefore runs on the household's device.
+
+### 3.7.4 IEEE-118 scale case
+
+The same environment runs on pandapower `case118` with 60 cluster agents of 6,000 homes (294 MW residential peak, 7 % of the 4,242 MW system). Clusters are attached to load buses in order of electrical weakness (nominal voltage level, then base-case voltage magnitude). Because all load variation is absorbed at one slack bus, branch ratings are set at 1.1 × the envelope of branch flows over the daily operating range (background 0.85–1.10, clusters at 30–100 % of peak) rather than from a single snapshot. The nominal day is then feasible (maximum loading 0.96, no voltage violation).
+
+### 3.7.5 Stress and robustness scenarios
+
+Heat wave (demand × 1.3, background × 1.25); loss of the DSO/aggregator broadcast in 30 % or 60 % of hours, in which case a household acts on the last values it received; three single-line outages chosen as the binding but relievable ones in a screen of all fifteen; transfer to an unseen population; comfort tolerances scaled by 0.8–1.2 and thermal ratings by 1.3–1.6.
+
+### 3.7.6 Compute (update of §3.5)
+
+Phase-2 confirmation runs use 500,000 steps and five seeds (≈ 100 min per run with ten in parallel on the laptop); all other Month-6 runs use 250,000 steps. 119 training runs are logged with their configurations. `scripts/reproduce.sh` re-runs every stage.

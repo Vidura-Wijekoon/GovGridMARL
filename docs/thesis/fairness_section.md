@@ -47,3 +47,11 @@ Pre-registered on 2026-09-22 (`docs/design/acceptance_thresholds.md`): peak redu
 ## 4.6 Figures and tables
 
 Figure 4.1 `pareto_front.png` — fronts on both bases with the scripted feasibility points and the acceptance region; Figure 4.2 `fairness_tradeoff.png` — KPIs along $w_{fair}$ for both learners; Figure 4.3 `burden_by_group_fair.png` — per-household burden by income group at $w_{fair}$ = 0, 2, 8; Table 4.1 feasibility bound; Table 4.2 sweep with 95 % CIs; Table 4.3 Pareto comparison.
+
+## 4.7 Confirmation in Month 6 (task m6-t13)
+
+The five-seed runs at 500,000 steps on the reference population confirm the Month-4 picture. Fairness shaping at $w_{fair}=2$ leaves peak reduction unchanged against the efficiency-only baseline (15.60 ± 0.05 % against 15.60 ± 0.09 %) while raising the relative-burden Jain index from 0.977 to 0.987 and the kWh index from 0.656 to 0.683. The constrained agent of Chapter 5, which carries the fairness target as a constraint on relative burden, sits at 0.969. All are far above the 0.85 threshold; none approaches it on kWh burden, as the feasibility bound of §4.5 predicts.
+
+On the real London population the groups are closer together than in the synthetic one (flexible energy differs about 4-fold between clusters instead of 7-fold), and the kWh index is correspondingly higher (0.83 unconstrained, 0.76 constrained) with the relative index at 0.97–1.00. The conclusion of this chapter therefore does not depend on the synthetic calibration: proportional burden sharing is what shared-parameter policies produce, and equal-kWh sharing remains out of reach at useful peak reductions.
+
+The income-group gap and the vulnerable-to-other burden ratio stay in every results table as the equity quantities the governance layer will publish (Chapter 8).

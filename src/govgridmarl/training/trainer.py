@@ -281,6 +281,8 @@ class Trainer:
             self.N,
             self.n_envs,
         )
+        pf = getattr(self.envs[0], "_pf", None)
+        _log.info("power-flow backend: %s", getattr(pf, "backend", "none (use_power_flow=False)"))
         t_start = time.perf_counter()
         best = -np.inf
         for u in range(1, n_updates + 1):

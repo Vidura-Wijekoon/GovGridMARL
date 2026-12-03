@@ -78,3 +78,7 @@ mlartifacts/
 
 # thesis build output (scripts/build_thesis.py)
 docs/thesis/build/
+
+# paper builds and local backups (m6-t12 / m6-t14)
+docs/papers/build/
+backups/

@@ -47,7 +47,7 @@ warnings.filterwarnings("ignore")
 
 from omegaconf import OmegaConf  # noqa: E402
 
-from govgridmarl.evaluation import check_targets  # noqa: E402
+from govgridmarl.evaluation import check_targets, ci95  # noqa: E402
 
 PUBLIC_IDX = [5, 6, 7, 8, 9, 10]  # price now/next, PV, bus voltage, max loading, aggregate load
 KPIS = [
@@ -134,16 +134,6 @@ def rollout(env, agent, seed, day_scale=1.0, use_mask=False, drop_p=0.0, rng=Non
         "group_gap_ratio": ep["group_gap_ratio"],
         "vulnerable_burden_ratio": ep["vulnerable_burden_ratio"],
     }
-
-
-def ci95(x):
-    x = np.asarray(x, float)
-    x = x[~np.isnan(x)]
-    if x.size < 2:
-        return 0.0
-    from scipy import stats
-
-    return float(stats.t.ppf(0.975, x.size - 1) * x.std(ddof=1) / np.sqrt(x.size))
 
 
 def screen_n1(cfg, n_top=3):

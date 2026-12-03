@@ -27,3 +27,15 @@ The joint agent meets the fairness target (0.951 ≥ 0.85) and the safety target
 ## 5.6 Figures and tables
 
 Figure 5.1 `violation_curves.png`; Figure 5.2 `multiplier_dynamics.png` and `multiplier_lr_sweep.png`; Figure 5.3 `safety_benchmark.png`; Figure 5.4 `stress_violations.png`. Table 5.1 multiplier tuning; Table 5.2 ablation; Table 5.3 stress and N-1; Table 5.4 joint targets (`phase2_targets.csv`).
+
+## 5.7 Five-seed confirmation, the action mask and what transfers (task m6-t13)
+
+**Confirmation.** With five seeds at 500,000 steps on the reference population the joint constrained agent reaches a peak reduction of 15.24 ± 0.07 % with zero violating hours and a relative-burden Jain index of 0.969; the unconstrained learner with the same reward reaches 15.60 ± 0.05 % with 0.296 violating hours. All five seeds meet the three Phase-2 targets together. Safety costs 0.36 percentage points of peak reduction and 0.4 % of the daily bill.
+
+**Mask.** MAPPO trained with the action mask of §3.7.3 and no cost critic reaches 15.47 ± 0.44 % with zero violations from the first update (three seeds, 250,000 steps); the mask on top of the constrained agent gives 15.41 ± 0.27 %. Applied to the fixed rule-based policy the same mask removes its violations but lowers its peak reduction from 15.0 to 13.5 %, because a rule cannot re-plan around the limit.
+
+**What transfers.** Table 5.5 (`results/tables/month6_summary.csv`) separates the two mechanisms. Under a heat wave, with the broadcast lost in up to 60 % of hours, and after single-line outages, both keep comfort violations at or near zero with at most 0.7 points of peak loss. On households never seen in training, or when the comfort tolerance is tightened by 10 %, the Lagrangian policy violates in 20–25 % of hours, while the mask stays at zero and pays only where the limit itself is tighter (13.1 % peak reduction at 0.8 × tolerance). The learned constraint encodes the limits of the population it was trained on; the mask reads the limit at run time. The governed controller used from Chapter 6 onwards therefore combines them: the Lagrangian for constraints that need network information and for fairness, the mask as the runtime guardrail for the per-household limit.
+
+**Real households and scale.** On the London population the constrained and masked learners again reach zero violations, at a peak reduction of 11.5 % and 11.2 % (unconstrained 11.9 % with 0.308 violating hours). On IEEE-118 with 60 agents the masked learner reaches 15.3 % with no violation of any constraint (one seed, 100,000 steps), and the constrained learner 13.0 %.
+
+**Thermal limits.** Overloads appear only in the heat-wave scenario (58 % of hours) and after outages (67–100 %), identically for every policy and for no control. Residential flexibility is about 8 % of system peak and cannot relieve them; they are planning cases and are reported, not targeted.

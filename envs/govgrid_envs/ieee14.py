@@ -635,6 +635,8 @@ class Ieee14PowerFlow:
         )
 
 
+GridPowerFlow = Ieee14PowerFlow  # the class serves IEEE-14 and IEEE-118 (m6-t9)
+
 __all__ = [
     "IEEE14_LOAD_BUS_PRIORITY",
     "load_ieee14",
@@ -651,4 +653,5 @@ __all__ = [
     "background_shape",
     "PFResult",
     "Ieee14PowerFlow",
+    "GridPowerFlow",
 ]
