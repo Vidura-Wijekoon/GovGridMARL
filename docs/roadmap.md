@@ -30,7 +30,7 @@ grounded in the proposal Gantt. Source of truth: `GovGridMARL_Research_Path.html
 | 11 | Apr 2027 | Evaluation, DSR validation & write-up |
 | 12 | May 2027 | Finalise, submit & publish |
 
-## Status (updated 2026-11-14)
+## Status (updated 2026-12-03)
 
 | Month | Status | Evidence |
 |---|---|---|
@@ -40,7 +40,9 @@ grounded in the proposal Gantt. Source of truth: `GovGridMARL_Research_Path.html
 | 3+ | supervisor additions done: power-flow/NR analysis + bus-selection evidence in dashboard, energy-share (generation mix) scenario + sweep | `scripts/grid_analysis.py`, `docs/design/grid_electrical_basis.md`, `results/tables/energy_share_summary.csv` |
 | 4 | complete (15/15) - Jain gate amended to relative burden with feasibility evidence; Jain target met, peak target on 2/3 populations | CHANGELOG 0.4.0, `docs/logs/month4_log.md`, `docs/reports/fairness_tradeoff.md` |
 | 5 | complete (15/15) - **zero safety violations at no peak cost** (Lagrangian / PID, joint agent), N-1 + stress tests; peak target open on population 0 | CHANGELOG 0.5.0, `docs/logs/month5_log.md`, `docs/reports/safety_results.md` |
-| 6 | in progress: t1-t8 and t10 done (five-seed gate result, IEEE-118, real London data, robustness, sensitivity, reproduction script, milestone report); open: t9 partly, t11-t15 | CHANGELOG 0.6.0, `docs/reports/phase2_milestone_report.md`, `docs/logs/month6_log.md`, `CURRENT_STAGE.md` |
+| 6 | complete except t12 (optional submission prep) and t15 (gate sign-off, needs the supervisor): five-seed gate result, IEEE-118, real London data, robustness, chapters, workshop draft, tag v0.6.0 | CHANGELOG 0.6.0, `docs/logs/month6_log.md`, `docs/reports/phase2_gate_review.md` |
+| 7 | complete except t15 (meeting 5): FedAvg 15.0 % vs centralised 16.0 %; DP at eps 1 per household-day 13.4 % from scratch, 15.07 % with public pre-training; public model alone 15.25 %; attacks at chance at eps 1 | CHANGELOG 0.7.0, `docs/logs/month7_log.md`, `docs/thesis/06_privacy.md` |
+| 8 | t1-t5 done ahead of schedule (plan to 9 Jan 2027): exact Shapley explainer, fidelity 94.3 % at 5 of 15 groups (87.1 % on non-default decisions), KernelSHAP and LIME comparison; t6-t15 open | CHANGELOG 0.8.0-dev, `docs/logs/month8_log.md`, `docs/reports/explainability_results.md` |
 
 Kick-start demo: double-click `Start_Show.bat` (Windows) or run `python scripts/showcase.py`.
 

@@ -3,6 +3,56 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/); versioning is SemVer.
 
+## [0.8.0-dev] - 2026-12-03 (Month 8, tasks 1-5 - explainability, done ahead of schedule)
+### Added
+- `govgridmarl.explainability.ShapExplainer`: exact grouped Shapley values of the actor over 15 named
+  feature groups (32,768 coalitions, interventional background, comfort mask as context);
+  `Explanation`, `fidelity_curve`, `sufficiency`, `deletion`, `describe` (m8-t1).
+- `docs/design/explanation_targets.md`: decision unit, targets, feature groups, fidelity definition (m8-t2).
+- `experiments/explain_policy.py`: sanity checks, fidelity, KernelSHAP and LIME comparison (m8-t3..t5);
+  `docs/reports/explainability_results.md`; `tests/test_explainability.py` (6 tests);
+  `docs/logs/month8_log.md`.
+### Validated (300 decisions per policy, one seed)
+- Fidelity at 5 of 15 groups: 94.3 % (governed controller), 95.3 % (federated + DP); target 90 % met.
+  On decisions that differ from the default action: 87.1 % and 70.2 % (target missed on that subset).
+- KernelSHAP (300 samples) within 2 points of the exact fidelity at 0.02 s per decision; LIME top-3
+  overlap with the exact values 0.62 and 0.53.
+- The governed controller uses the income group and household identity inputs directly (3.0 and 2.8
+  points) and hardly uses the burden signals (0.7 and 0.2 points).
+
+## [0.7.0] - 2026-12-03 (Month 7 - federated learning and differential privacy)
+### Added
+- `FedIPPOAgent` (`agents/fed.py`, registry key `ippo_fed`): FedAvg over per-household IPPO learners
+  with household-only actor and critic inputs; optional record-level DP-SGD (per-household-day
+  gradients via `torch.func`, clipping, Gaussian noise, SGD or Adam, step decay) (m7-t1, t4).
+- `govgridmarl.privacy`: `fedavg`, `get_flat`, `apply_delta`; `GaussianRDPAccountant`,
+  `epsilon_for`, `noise_for_epsilon` (cross-checked against Opacus) (m7-t2, t5, t6).
+- Configs `agent/ippo_fed.yaml`, `experiment/federated.yaml`; `init_from` (weights-only warm start).
+- `scripts/run_phase3_month7{,b,c,d}.sh`: main batch, step-decay and batch-size remedies, public
+  pre-training, real London households. `experiments/evaluate_month7.py` (m7-t3, t7, t8, t11..t13).
+- `experiments/privacy_attacks.py`: membership inference (three attackers, DP bound), re-identification
+  across rounds, income-group inference (m7-t9, t10).
+- `docs/thesis/06_privacy.md` (Chapter 6 draft), `docs/logs/month7_log.md`; `reproduce.sh` stages
+  `month7`, `month8`; `tests/test_privacy.py` (8 tests).
+### Changed
+- Trainer passes the rollout shape to the agent (`rollout_shape`), needed to regroup household-days.
+- Journey page and `test.html` record Months 6-7 and Month 8 tasks 1-5; Month-6 log closed.
+### Validated (reference population 42, 20 protocol days, 3 seeds)
+- Centralised IPPO + mask 15.97 +- 0.32 % peak cut; FedAvg 15.04 +- 0.54 % (cost of federation
+  0.93 points, p = 0.006). Fairness 0.95-0.97 and zero violating hours for every configuration.
+- FedAvg + DP per household-day: eps 8 14.94 %, eps 3 14.73 %, eps 1 13.36 +- 3.84 %, eps 0.5 13.90 %.
+- At eps 1: step decay 12.40 %, decay with 256 household-days per round 14.19 %, public pre-training
+  then DP 15.07 +- 0.41 % (all targets met in the mean, 2 of 3 seeds). The public model alone,
+  without any private data, reaches 15.25 +- 0.16 %.
+- London households as the private population: FedAvg 10.69 %, DP eps 1 from scratch 9.83 %, public
+  model alone 11.10 %, public then DP eps 1 11.07 %. The policy transfers; private data add nothing
+  measurable to peak reduction on either population.
+- Attacks: worst-case membership AUC 1.00 without noise, 0.54 at eps 1 (bound 0.57); re-identification
+  100 % without noise, at chance at eps 1; income group 100 % without noise, 38 % at eps 1 (chance 36 %).
+### Known limitations
+- Cumulative epsilon of a household over 195 rounds is 21 at eps 1 per household-day.
+- No secure aggregation, client sampling or communication model; three seeds per setting.
+
 ## [0.6.0] - 2026-11-14 (Month 6, first half - consolidation, scale and real data)
 ### Added
 - Built-in NumPy Newton-Raphson power-flow backend (`Ieee14PowerFlow(backend="numpy")`, automatic

@@ -226,7 +226,16 @@ def main() -> int:
         },
     }
 
-    run_dirs = ("runs", "runs_m4", "runs_m5", "runs_m6", "runs_m6_118")
+    run_dirs = (
+        "runs",
+        "runs_m4",
+        "runs_m5",
+        "runs_m6",
+        "runs_m6_118",
+        "runs_m7",
+        "runs_m7b",
+        "runs_m7c",
+    )
     n_runs = sum(len(list((REPO / "results" / d).glob("*/seed*/summary.json"))) for d in run_dirs)
     col = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q"],
@@ -234,12 +243,12 @@ def main() -> int:
         capture_output=True,
         text=True,
     ).stdout
-    n_tests = 61
-    for ln in reversed(col.splitlines()):
-        parts = ln.split()
-        if parts and parts[0].isdigit():
-            n_tests = int(parts[0])
-            break
+    n_tests = 0  # "-qq" style output: one "path: count" line per test file
+    for ln in col.splitlines():
+        head, _, tail_ = ln.rpartition(": ")
+        if head.endswith(".py") and tail_.strip().isdigit():
+            n_tests += int(tail_)
+    n_tests = n_tests or 78
     commit = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True
     ).stdout.strip()
@@ -266,6 +275,20 @@ def main() -> int:
     c118 = T("mappo", "mask118", "viol_comfort", tg118)
     l118 = T("mappo", "mask118", "viol_loading", tg118)
     seeds_pass = tg[(tg.learner == J[0]) & (tg.label == J[1])].seeds_passing.iloc[0]
+
+    tabs = REPO / "results" / "tables"
+    b7 = pd.read_csv(tabs / "month7_benchmark.csv")
+    b7 = b7[b7.scenario == "nominal"].set_index("label")
+    P7 = lambda lab: float(b7.loc[lab, "peak_reduction_pct_mean"])  # noqa: E731
+    C7 = lambda lab: float(b7.loc[lab, "peak_reduction_pct_ci95"])  # noqa: E731
+    a7 = pd.read_csv(tabs / "month7_attacks_summary.csv")
+    a7 = a7[a7.stage == "trained"].set_index(["attack", "mechanism"])["mean"]
+    f8 = pd.read_csv(tabs / "month8_fidelity.csv")
+    f8 = f8[(f8.ranking == "shap") & (f8.k == 5)].set_index("policy")
+    fid_gov = 100 * float(f8.agree.iloc[0])
+    fid_gov_nd = 100 * float(f8.agree_non_default.iloc[0])
+    fid_dp = 100 * float(f8.agree.iloc[1])
+    best1 = max((lab for lab in b7.index if lab.startswith("fed_dp_e1")), key=P7)
 
     def month(n, date, phase, state, pct, theme, done, finding="", number=None, ev=""):
         return {
@@ -315,13 +338,13 @@ def main() -> int:
         ],
         "phases": [
             {"id": "P1", "name": "Foundation & baseline", "share": 25, "state": "done"},
-            {"id": "P2", "name": "Fairness & safety", "share": 25, "state": "cur"},
-            {"id": "P3", "name": "Privacy, explainability, audit", "share": 25, "state": "next"},
+            {"id": "P2", "name": "Fairness & safety", "share": 25, "state": "done"},
+            {"id": "P3", "name": "Privacy, explainability, audit", "share": 25, "state": "cur"},
             {"id": "P4", "name": "Integration & compliance", "share": 17, "state": "next"},
             {"id": "P5", "name": "Submission", "share": 8, "state": "next"},
         ],
         "stats": [
-            {"v": "6 / 12", "l": "months of the plan; Phase 2 of 5 closing"},
+            {"v": "7 / 12", "l": "months of the plan done; Phase 3 of 5 under way"},
             {"v": str(n_runs), "l": "training runs completed and logged"},
             {"v": "5,402", "l": "real London households in the data pipeline"},
             {"v": str(n_tests), "l": "automated tests, all passing"},
@@ -416,46 +439,62 @@ def main() -> int:
                 6,
                 "Nov",
                 "Phase 2",
-                "cur",
-                55,
+                "done",
+                100,
                 "Consolidation, scale and real data",
                 [
                     f"Five-seed confirmation at 500,000 steps: joint agent {jp:.2f} ± {jci:.2f} % peak cut, zero violations",
                     "Real data: 5,402 London households from the Low Carbon London trial, stratified by socio-economic group",
                     "Action masking: a comfort shield computed from each home's own state",
                     "IEEE 118-bus environment with 60 agents; robustness to heat waves, lost signals, line outages and unseen households",
-                    "Literature refresh (13 new works) and a one-command reproduction script",
-                    "Still open: milestone report, chapter updates, release tag, gate review",
+                    "Milestone report, Chapters 3–5 updated, workshop paper draft, release v0.6.0",
+                    "Gate review packet is ready; the sign-off is the supervisor's",
                 ],
                 f"On real London homes every learner still reaches zero violations, but the peak cut is {lp:.1f} % rather than 15 %. Real evening demand is a flat plateau, so less of it can be shaved.",
                 {"v": seeds_pass, "l": "seeds meeting all Phase-2 targets together"},
-                "results/tables/month6_targets.csv · docs/lit_notes/lit_refresh_2026-11.md",
+                "results/tables/month6_targets.csv · docs/reports/phase2_gate_review.md",
             ),
             month(
                 7,
                 "Dec",
                 "Phase 3",
-                "future",
-                0,
+                "done",
+                93,
                 "Federated learning and privacy",
                 [
-                    "Per-household local training with federated averaging",
-                    "Differential privacy with a privacy accountant, target ε ≤ 1.0",
-                    "Membership and occupancy inference attacks to measure leakage",
+                    "Federated averaging over 14 household clients; actor and critic see only the household's own data",
+                    "Differential privacy per household-day: clipping, Gaussian noise, Rényi accountant checked against Opacus",
+                    f"Privacy–utility curve at ε = 8, 3, 1 and 0.5, three seeds each: {P7('fed_dp_e8'):.1f}, {P7('fed_dp_e3'):.1f}, {P7('fed_dp_e1'):.1f}, {P7('fed_dp_e0.5'):.1f} % peak cut",
+                    "Three attacks by a curious aggregator: membership, re-identification, income-group inference",
+                    "Privacy chapter drafted; supervisor meeting 5 not yet held",
                 ],
+                f"Federation alone costs about one point of peak reduction ({P7('cen_ippo'):.1f} to {P7('fed'):.1f} %). At ε = 1, training from scratch gives {P7('fed_dp_e1'):.1f} %; with public pre-training it gives {P7(best1):.1f} ± {C7(best1):.1f} % and every target is met. The surprise is the control: a model trained only on public synthetic households reaches {P7('fed_public_pop0'):.1f} % on the private ones without touching their data. Without noise an update names its sender and income group with certainty; at ε = 1 both attacks are at chance.",
+                {
+                    "v": f"{a7[('membership_worst_case', 'eps=1')]:.2f}",
+                    "l": "worst-case membership AUC at ε = 1 (0.50 is chance, 1.00 without noise)",
+                },
+                "docs/thesis/06_privacy.md · results/tables/month7_benchmark.csv · month7_attacks_summary.csv",
             ),
             month(
                 8,
                 "Jan",
                 "Phase 3",
-                "future",
-                0,
+                "cur",
+                33,
                 "Explainability",
                 [
-                    "SHAP attribution for every curtailment decision, fidelity target ≥ 90 %",
-                    "Plain-language explanation templates for households",
-                    "Latency check for real-time use",
+                    "Exact Shapley attribution of every curtailment decision over 15 named feature groups",
+                    "Sanity checks: efficiency, shield, agreement with the SHAP library, randomisation, direction",
+                    f"Fidelity: the top 5 groups reproduce the action in {fid_gov:.1f} % of decisions (target 90 %)",
+                    "Comparison with KernelSHAP and LIME",
+                    "Still open: templates, real-time prototype, dashboards, chapter",
                 ],
+                f"The governed controller acts on price, own load and solar, with the expected signs. It also uses the income group directly, and hardly uses the running burden signal. On decisions that differ from the default action, five features reproduce {fid_gov_nd:.0f} %, so the 90 % target is met overall and missed on that subset.",
+                {
+                    "v": f"{fid_gov:.1f} %",
+                    "l": "fidelity at 5 of 15 feature groups, governed controller",
+                },
+                "docs/reports/explainability_results.md · results/tables/month8_fidelity.csv",
             ),
             month(
                 9,
@@ -541,17 +580,17 @@ def main() -> int:
             },
             {
                 "target": "Target: privacy ε ≤ 1.0",
-                "value": "month 7",
-                "state": "next",
-                "line": "Federated learning and differential privacy start in December.",
-                "more": "The learners already use local actors with shared parameters, which is the structure federated averaging needs. Stubs exist; no privacy result is claimed yet.",
+                "value": "ε = 1.0",
+                "state": "partial",
+                "line": f"Guarantee met; {P7(best1):.1f} % peak cut with public pre-training.",
+                "more": f"Each household-day is protected at ε = 1.0 (δ = 1e-5), the accountant matches Opacus, and the strongest membership attack stays inside the theoretical bound. Peak reduction at ε = 1: {P7('fed_dp_e1'):.1f} % from scratch, {P7(best1):.1f} % with public pre-training (two of three seeds at 15 % or more); non-private federated {P7('fed'):.1f} %, centralised {P7('cen_ippo'):.1f} %. A public model with no private data reaches {P7('fed_public_pop0'):.1f} %. Fairness and zero violations hold throughout. A household in every round accumulates a larger total budget, which is why this stays amber.",
             },
             {
                 "target": "Target: 100 % explained and logged",
-                "value": "months 8–9",
-                "state": "next",
-                "line": "SHAP explanations, then the audit layer.",
-                "more": "A hash-chained audit-log reference implementation exists and is tested. Observation features are already named so that attributions are readable.",
+                "value": f"{fid_gov:.0f} %",
+                "state": "partial",
+                "line": "Explanation fidelity met; logging is month 9.",
+                "more": f"Exact Shapley explanations exist for every decision of the governed controller. Keeping the top 5 of 15 feature groups reproduces the action in {fid_gov:.1f} % of decisions ({fid_dp:.1f} % for the private policy); on non-default decisions {fid_gov_nd:.0f} %. The audit log that records each explanation is the February work; a hash-chained reference implementation exists and is tested.",
             },
             {
                 "target": "Target: frequency deviation < 0.2 Hz",
@@ -698,32 +737,32 @@ def main() -> int:
                     20,
                     350,
                     150,
-                    "planned",
+                    "built",
                     "Privacy",
-                    "FedAvg + DP · month 7",
+                    "FedAvg + DP",
                     "Household data stays at home; only model updates travel, with differential-privacy noise.",
                     [
-                        "Federated averaging",
-                        "DP-SGD and privacy accountant, ε ≤ 1.0",
-                        "Inference attacks to measure leakage",
+                        "Federated averaging over household clients",
+                        "DP-SGD per household-day, Rényi accountant, ε from 8 to 0.5",
+                        "Membership, re-identification and group-inference attacks",
                     ],
-                    "src/govgridmarl/privacy (stubs)",
+                    "src/govgridmarl/privacy · agents/fed.py · experiments/privacy_attacks.py",
                 ),
                 node(
                     "xai",
                     190,
                     350,
                     150,
-                    "planned",
+                    "partial",
                     "Explainability",
-                    "SHAP · month 8",
+                    "Shapley values · month 8",
                     "A reason for every curtailment decision.",
                     [
-                        "SHAP attribution, fidelity ≥ 90 %",
-                        "Plain-language templates",
-                        "Latency evaluation",
+                        f"Exact Shapley attribution, fidelity {fid_gov:.0f} % at 5 groups",
+                        "KernelSHAP and LIME comparison",
+                        "Open: templates, real-time prototype, latency",
                     ],
-                    "src/govgridmarl/explainability (stub)",
+                    "src/govgridmarl/explainability · experiments/explain_policy.py",
                 ),
                 node(
                     "gov",
@@ -820,22 +859,41 @@ def main() -> int:
                 "d": f"In 5,402 London homes the income groups differ 1.4-fold in energy, not 2.3-fold, and the evening is a plateau. Governed control still gives zero violations, with a {lp:.1f} % peak cut ({lup:.1f} % unconstrained, at {luv:.2f} violating hours).",
             },
             {
+                "t": "Privacy is paid for in peak reduction, not in fairness or safety",
+                "d": f"Federated training reaches {P7('fed'):.1f} % against {P7('cen_ippo'):.1f} % centralised. With differential privacy at ε = 1 from scratch it is {P7('fed_dp_e1'):.1f} %. Fairness stays at 0.95 or above and violations stay at zero at every privacy level.",
+            },
+            {
+                "t": "The policy transfers, so private data may not be needed",
+                "d": f"A model trained only on public synthetic households reaches {P7('fed_public_pop0'):.1f} % on the private population and {P7('fed_public_pop0_on_lcl'):.1f} % on real London homes. Privately fine-tuned models at ε = 1 reach {P7('fed_dp_e1_pub'):.1f} and {P7('fed_dp_e1_pub_lcl'):.1f} %: the same.",
+            },
+            {
+                "t": "An unprotected model update gives the household away",
+                "d": f"Without noise the aggregator can name the sender and its income group from every update. At ε = 1 re-identification is {100 * a7[('linkage_structural', 'eps=1')]:.0f} % against 7 % by chance.",
+            },
+            {
+                "t": "Five features explain a decision",
+                "d": f"The top 5 of 15 feature groups reproduce the controller's action in {fid_gov:.1f} % of decisions. The explanations show that fairness is reached through the income-group input, not through the burden signal.",
+            },
+            {
                 "t": "The controller tolerates lost signals",
                 "d": f"With the price and network broadcast missing in 60 % of hours the governed agent keeps a {cf_p:.1f} % peak cut with {cf_j:.3f} comfort violations.",
             },
         ],
         "road": [
             {
-                "m": "Rest of Nov",
-                "t": "Close Phase 2",
-                "items": ["Milestone report", "Chapters 3–5 updated", "Gate review"],
+                "m": "Dec",
+                "t": "Privacy: done",
+                "items": ["Meeting 5 with the supervisor", "Phase-2 gate sign-off"],
             },
             {
-                "m": "Dec",
-                "t": "Privacy",
-                "items": ["Federated averaging", "DP, ε ≤ 1.0", "Leakage attacks"],
+                "m": "Jan",
+                "t": "Explainability",
+                "items": [
+                    "Templates and real-time prototype",
+                    "Fidelity on non-default decisions",
+                    "Chapter 7",
+                ],
             },
-            {"m": "Jan", "t": "Explainability", "items": ["SHAP per decision", "Fidelity ≥ 90 %"]},
             {"m": "Feb", "t": "Audit layer", "items": ["Audit log 100 %", "Guardrail, override"]},
             {
                 "m": "Mar–Apr",
@@ -847,7 +905,8 @@ def main() -> int:
         "risks": [
             f"<b>Real-data peak target.</b> Real London homes give {lp:.1f} %, below the 15 % target. Options: a richer flexibility model, or reporting the target per population.",
             f"<b>IEEE-118.</b> Sixty agents learn and the mask learner meets all three targets ({p118:.1f} % peak cut, {c118 + l118:.3f} violating hours), but this is one seed at 100,000 steps; it stays a scale demonstration.",
-            "<b>Differential-privacy noise</b> may destabilise federated training; a centralised fallback is kept for comparison.",
+            f"<b>Privacy budget.</b> At ε = 1 per household-day the peak cut is {P7('fed_dp_e1'):.1f} % from scratch and {P7(best1):.1f} % with public pre-training. A household in every round accumulates a larger total budget. The thesis reports the curve rather than one point.",
+            "<b>Group-based control.</b> The explanations show the controller using the income group directly. That is how the fairness result arises and it has to be stated and defended.",
             "<b>Schedule.</b> Months 2–5 were delivered in catch-up sprints; Phase 3 needs steadier pacing.",
         ],
         "asks": [
@@ -856,6 +915,8 @@ def main() -> int:
             "Should the 15 % peak target be read against no control or against rule-based control?",
             "Is IEEE-118 a scale demonstration, or should it move to future work?",
             "Is the zero-violation result, mask versus Lagrangian, a suitable workshop paper?",
+            "Is ε = 1 per household-day the right reading of the privacy target, given the cumulative budget over training?",
+            "Is direct use of the income group by the controller acceptable?",
         ],
     }
     tpl = (REPO / "scripts" / "templates" / "test_page.html").read_text(encoding="utf-8")

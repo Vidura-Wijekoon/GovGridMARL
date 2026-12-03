@@ -133,7 +133,9 @@ const KEY="govgrid_plan_progress_v1";
 // Progress recorded in the repository (CHANGELOG / docs/roadmap.md), updated 2026-11-14:
 // Months 1-5 complete; Month 6 tasks done so far: t1-t8 and t10.
 const DEFAULT_DONE=[].concat(...[1,2,3,4,5].map(m=>Array.from({length:15},(_,i)=>`m${m}-t${i+1}`)))
-  .concat([1,2,3,4,5,6,7,8,10].map(i=>`m6-t${i}`));
+  .concat([1,2,3,4,5,6,7,8,9,10,11,13,14].map(i=>`m6-t${i}`))
+  .concat([1,2,3,4,5,6,7,8,9,10,11,12,13,14].map(i=>`m7-t${i}`))
+  .concat([1,2,3,4,5].map(i=>`m8-t${i}`));
 // Saved browser state is merged with the repository record, so an old saved state
 // (e.g. 7/180 from June) can no longer hide completed work.
 let done=new Set([...(JSON.parse(localStorage.getItem(KEY)||"null")||[]),...DEFAULT_DONE]);
@@ -255,7 +257,7 @@ document.addEventListener("keydown",e=>{if(!dr.classList.contains("on"))return;
   if(e.key==="Escape")close();if(e.key==="ArrowLeft"&&cur>0)openDrawer(cur-1);
   if(e.key==="ArrowRight"&&cur<flat.length-1)openDrawer(cur+1);
   if(e.key===" "){e.preventDefault();document.getElementById("toggle").click();}});
-document.getElementById("reset").onclick=()=>{if(confirm("Reset to the progress recorded in the repository (Months 1-5 and Month 6 to 14 Nov)?")){done=new Set(DEFAULT_DONE);save();render();}};
+document.getElementById("reset").onclick=()=>{if(confirm("Reset to the progress recorded in the repository (Months 1-7 and Month 8 tasks 1-5, without the supervisor meetings still open)?")){done=new Set(DEFAULT_DONE);save();render();}};
 document.getElementById("jump").onclick=()=>{const t=flat.find(f=>!done.has(f.id));
   if(!t){alert("All 180 tasks complete!");return;}
   document.getElementById("month-"+t.mnum).scrollIntoView({behavior:"smooth",block:"start"});
