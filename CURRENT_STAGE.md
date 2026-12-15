@@ -142,7 +142,7 @@ No training. The local status page (`scripts/revision_dashboard.py`) may still b
 
 ## 7. Next steps, in order
 
-0. **Revision follow-up (section 1a):** the timetable gap is explained (wrong reward). Next: repeat the shared-critic, constraint, fairness and privacy comparisons with the daily-peak reward; a small cost on curtailed energy; then a learner from another family and ten seeds. Plan to the progress presentation in the first week of January: `docs/video/GovGridMARL_progress_critique.mp4`.
+0. **Revision follow-up (sections 1a and 1b):** the timetable gap is explained (wrong reward), and the shared-critic, constraint, fairness and privacy comparisons were repeated with the daily-peak reward and ten seeds (section 1b). Still open before the progress presentation in the first week of January: a learner from another family, a second feeder, and a measured flexible share (`docs/reports/december_evidence.md`, sections 5 to 7).
 1. **Supervisor meeting 5** with the Phase-2 gate sign-off, the privacy questions in section 8, and the revision in section 1a.
 2. **Month 8, tasks 6–10:** wording of the explanation templates, a real-time explainer based on KernelSHAP, latency numbers, explanations repeated on all seeds, fidelity for non-default decisions.
 3. **One privacy ablation worth doing:** a shared network without the household-id and income-group inputs, since these are what an unprotected update leaks.

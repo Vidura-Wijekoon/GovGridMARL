@@ -167,6 +167,38 @@ federated learning and differential privacy cost peak reduction, and explanation
   `scripts/run_december_plan.sh` and `scripts/evaluate_december_plan.sh`.
 * Local status page and grid replay: `python scripts/revision_dashboard.py`.
 
+## Direction
+
+**Proposal for the January 2027 progress review** (to be agreed with the supervisor):
+
+* Adopt the 33-bus feeder with real household days as the reference setting, and report
+  results as a share of the proven optimum instead of against a fixed 15 % target.
+* Headline controller: independent learners (IPPO) with the comfort shield and the
+  daily-peak reward.
+* Report the voltage constraint, the privacy cost and the explanation fidelity on this
+  setting as negative findings.
+
+**Open questions the next experiments address:**
+
+* Why a shared critic costs about one point of peak reduction here.
+* Why the voltage constraint raises the number of low-voltage half-hours.
+* Whether public pre-training rescues the privacy result on the feeder.
+* Known limits: one feeder, one country for training, one family of learners (all PPO
+  variants), and an assumed flexible share of load. The locked test split is opened once,
+  for the final table.
+
+**Planned work:**
+
+| When | Work |
+|---|---|
+| January 2027 | Month 8, tasks 6–10: explanation wording, a real-time explainer, latency, explanations on all seeds, fidelity for non-default decisions |
+| February 2027 | Audit log with 100 % decision coverage, runtime guardrail, EU AI Act Annex IV mapping |
+| March–April 2027 | Integration and compliance (Phase 4) |
+| May 2027 | Submission (Phase 5) |
+
+Pending from the supervisor: the Phase-2 gate sign-off and the review of the December
+revision. Details and the decisions waiting: [`CURRENT_STAGE.md`](CURRENT_STAGE.md), sections 7 and 8.
+
 ## Phase-1 status (6 Sep 2026)
 
 Phase-1 gate **PASS**: MAPPO reaches 15.5 ± 0.3 % peak reduction on 20 held-out days
