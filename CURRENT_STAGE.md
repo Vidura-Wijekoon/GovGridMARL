@@ -1,6 +1,6 @@
 # GovGridMARL — current stage
 
-**Snapshot:** 10 Dec 2026 · repo v0.7.0, Month 8 tasks 1–5 on top · plus an uncommitted data and stack revision (section 1a) · work planned to 9 Jan 2027 is done
+**Snapshot:** 10 Dec 2026 · repo v0.7.0, Month 8 tasks 1–5 on top · plus the data and stack revision of December (sections 1a and 1b), pushed 15 Dec · work planned to 9 Jan 2027 is done
 
 **Thesis:** *Privacy-Preserving Multi-Agent Reinforcement Learning for Demand Response in Smart Grids* · W.M.K.G.V.B. Wijekoon (MSC/DSA/250) · Supervisor Dr. Akila Wijethunga · Co-supervisor Dr. Anuradha Ariyaratne · University of Sri Jayewardenepura
 
@@ -18,7 +18,7 @@
 
 Progress on the 180-task plan: 107 tasks done (Months 1–5, 13 of Month 6, 14 of Month 7, 5 of Month 8).
 
-## 1a. Data and stack revision (9 Dec 2026, not committed, not reviewed by the supervisor)
+## 1a. Data and stack revision (9 Dec 2026, not reviewed by the supervisor)
 
 Made after the examiner-style critique video. Full record: `docs/reports/data_and_stack_revision.md`. Video: `docs/video/GovGridMARL_revision.mp4`. Status page: `python scripts/revision_dashboard.py`.
 
@@ -64,7 +64,7 @@ Made after the examiner-style critique video. Full record: `docs/reports/data_an
 
 ## 1b. Evidence on the corrected setting (10 Dec, `docs/reports/december_evidence.md`)
 
-64 training runs with the daily-peak reward; ten seeds for the four main learners; four sets of days with unseen homes, two of them never used for any choice. Not committed, not reviewed.
+64 training runs with the daily-peak reward; ten seeds for the four main learners; four sets of days with unseen homes, two of them never used for any choice. Not reviewed by the supervisor.
 
 | Controller | London validation (36 days) | London weekends (14, fresh) | London, other winter (39, fresh) | Australia (66 days) |
 |---|---|---|---|---|
@@ -166,8 +166,8 @@ No training. The local status page (`scripts/revision_dashboard.py`) may still b
 * The remedies at ε = 1 were compared on the protocol days, so that choice is not an independent test.
 * The simulator has no occupancy variable. The occupancy attack in the plan was replaced by membership, re-identification and group inference.
 * `test.html` was rebuilt but not viewed in a browser.
-* Nothing was pushed. Commits and the tag are local.
-* The revision of 9 December is not committed. Its learners have three seeds and 200,000 steps, and all numbers are from validation days.
+* Everything up to the December revision was pushed to GitHub on 15 December. The tags `v0.6.0` and `v0.7.0` are local only.
+* The first revision results of 9 December (section 1a) have three seeds and 200,000 steps; the evidence batch (section 1b) has ten seeds for the main learners. All numbers are from validation days.
 
 ## 10. Where to look
 

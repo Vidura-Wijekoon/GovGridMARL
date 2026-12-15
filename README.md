@@ -22,10 +22,13 @@ constraints, protecting household privacy with federated learning and
 differential privacy, explaining every curtailment decision with SHAP, and
 recording decisions in a tamper-evident audit log mapped to EU AI Act Annex IV.
 
-Agents (household / aggregator / DSO) act over an IEEE-14 (and, scale
-permitting, IEEE-118) network simulated with **pandapower**, wrapped as a
-**PettingZoo** parallel environment. The baseline learner is **MAPPO**
-(centralised critic), compared against PPO, IPPO, and rule-based heuristics.
+Household agents act on a simulated network wrapped as a **PettingZoo** parallel
+environment with an AC power flow at every step. The main benchmark since December 2026
+is the **IEEE 33-bus distribution feeder** driven by real household days (London and
+Australia); the IEEE-14 and IEEE-118 cases from Phases 1 and 2 remain available. Power flow
+uses a NumPy Newton-Raphson solver validated against **pandapower**. Learners (PPO, IPPO,
+**MAPPO**, constrained and federated variants) are compared against a rule, a fixed
+timetable and a perfect-foresight optimum with a proven bound.
 
 ## Research questions
 
@@ -58,18 +61,19 @@ GovGridMARL/
 │   ├── agents/             # ppo_core + PPO/IPPO/MAPPO, MOPPO, Lagrangian/PID-Lagrangian, heuristics [impl]
 │   ├── fairness/           # Jain (kWh / relative), Gini, group & vulnerability metrics  [impl]
 │   ├── safety/             # constraint costs (voltage/thermal/comfort/fairness), N-1 [impl]
-│   ├── privacy/            # FedAvg + DP-SGD + privacy accountant
-│   ├── explainability/     # SHAP / LIME attribution
+│   ├── privacy/            # FedAvg + DP-SGD + privacy accountant, attacks      [impl]
+│   ├── explainability/     # Shapley / LIME attribution, fidelity               [impl]
 │   ├── governance/         # tamper-evident audit log, Annex IV map     [impl]
-│   ├── data/               # synthetic generator + REDD / UK-DALE loaders     [impl]
+│   ├── baselines/          # perfect-foresight optimum (MILP), fixed timetable  [impl]
+│   ├── data/               # synthetic generator + London (LCL) and Ausgrid real-day loaders [impl]
 │   ├── training/           # trainer: rollouts, GAE, PPO, eval, logging       [impl]
-│   ├── evaluation/         # metrics, Pareto tools, Phase-2 gate targets       [impl]
+│   ├── evaluation/         # metrics, Pareto tools, robust statistics, gate targets [impl]
 │   └── utils/              # seeding, logging                           [impl]
-├── envs/govgrid_envs/      # GridMARLEnv (PettingZoo), IEEE-14 mapping + fast PF  [impl]
+├── envs/govgrid_envs/      # GridMARLEnv (PettingZoo); IEEE-14, IEEE-118, 33-bus feeder; fast PF [impl]
 ├── configs/                # Hydra config tree (env / agent / reward / ...)
-├── experiments/            # train.py, evaluate.py, pareto.py (m4), evaluate_phase2.py (m5), sweeps/
-├── tests/                  # 55 tests: env, PettingZoo API, agents, GAE, fairness, safety, Lagrangian, audit
-├── scripts/                # validate_env.py, showcase.py, run_baselines.*, smoke checks
+├── experiments/            # train.py, evaluate*.py, feeder_benchmark.py, timetable_gap.py, grid_replay.py, ...
+├── tests/                  # 90 tests: env, agents, fairness, safety, privacy, explanations, audit, real-day feeder
+├── scripts/                # dataset builders, run_*.sh batches, validate_env.py, status pages, smoke checks
 ├── docs/                   # roadmap, design/, data/, thesis/, reports/, status/ (demo page)
 ├── data/                   # raw / interim / processed  (git-ignored)
 ├── results/                # run outputs                (git-ignored)
@@ -119,7 +123,7 @@ the no-control / rule-based / trained MAPPO policies, rebuilds the interactive s
 first, `--train` to also run a 2-minute MAPPO smoke training).
 
 ```bash
-pytest                                   # 34 tests (env, agents, fairness, governance)
+pytest                                   # 90 tests (a few need the processed datasets and skip without them)
 python scripts/validate_env.py           # m2-t14: 14 environment checks -> results/logs/
 python experiments/train.py +experiment=baseline_cloud agent=mappo seed=0   # 120k steps, ~6 min CPU
 python experiments/train.py -m +experiment=baseline_ieee14 agent=ppo,ippo,mappo seed=0,1,2,3,4  # full protocol
@@ -135,6 +139,34 @@ obs, rew, term, trunc, info = env.step({a: 2 for a in env.agents})   # everyone 
 info["household_0"]["loading_max"], info["household_0"]["team_reward"]
 ```
 
+## Current status (December 2026)
+
+Phase 3 of 5 (privacy, explainability, audit). Full snapshot: [`CURRENT_STAGE.md`](CURRENT_STAGE.md).
+
+In December the evaluation moved to real household days on the IEEE 33-bus feeder, with
+households and days split into train / validation / test and the **test split locked**
+(not yet opened). Results below are on validation homes that were never used in training:
+ten training seeds, four sets of days. Peak cut in %, with the share of the proven optimum.
+
+| Controller | London validation | London weekends | London, other winter | Australia (no retraining) |
+|---|---|---|---|---|
+| Perfect-foresight optimum | 14.69 | 15.78 | 15.51 | 16.89 |
+| IPPO (independent learners) | 12.81 (87 %) | 13.64 (86 %) | 13.41 (86 %) | 12.36 (73 %) |
+| MAPPO, shared network | 11.88 (81 %) | 13.09 (83 %) | 12.33 (80 %) | 12.20 (72 %) |
+| Fixed timetable | 12.36 (84 %) | 13.57 (86 %) | 12.99 (84 %) | 7.40 (44 %) |
+| Rule + shield | 7.06 (48 %) | 8.04 (51 %) | 7.21 (46 %) | 7.53 (45 %) |
+
+What did not carry over to this setting: the voltage constraint makes results worse,
+federated learning and differential privacy cost peak reduction, and explanation fidelity is
+74 to 78 % against a 90 % target. These results have not yet been reviewed by the supervisor.
+
+* Evidence and method: [`docs/reports/december_evidence.md`](docs/reports/december_evidence.md),
+  [`docs/reports/timetable_gap.md`](docs/reports/timetable_gap.md),
+  [`docs/reports/data_and_stack_revision.md`](docs/reports/data_and_stack_revision.md).
+* Reproduce: `scripts/build_lcl_daily.py`, `scripts/build_ausgrid_dataset.py`, then
+  `scripts/run_december_plan.sh` and `scripts/evaluate_december_plan.sh`.
+* Local status page and grid replay: `python scripts/revision_dashboard.py`.
+
 ## Phase-1 status (6 Sep 2026)
 
 Phase-1 gate **PASS**: MAPPO reaches 15.5 ± 0.3 % peak reduction on 20 held-out days
@@ -149,8 +181,9 @@ Hydra · Weights & Biases / MLflow · pytest · ruff · black.
 
 ## Datasets
 
-REDD and UK-DALE (residential load), plus reproducible synthetic profiles.
-Data is **not** committed — see [`data/README.md`](data/README.md) for access.
+Low Carbon London (5,566 London households, half-hourly), Ausgrid solar homes (300
+Australian homes) and the UCI individual-household set, plus reproducible synthetic profiles.
+Data is **not** committed — see [`data/README.md`](data/README.md) for access and the build scripts.
 
 ## Development
 

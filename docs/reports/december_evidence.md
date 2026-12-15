@@ -1,6 +1,6 @@
 # Evidence on the corrected setting (10 December 2026)
 
-Status: proposal for the supervisor. Not committed. Validation homes only; the locked test split
+Status: proposal for the supervisor. Not reviewed. Validation homes only; the locked test split
 was not touched.
 
 The progress review of 10 December called the new evidence thin: three seeds, validation days

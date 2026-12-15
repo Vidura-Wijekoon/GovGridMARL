@@ -24,7 +24,7 @@ v_max: 1.05
 max_loading: 1.0
 rating_factor: 1.5          # x envelope of the daily operating range
 day_variability: 0.0        # unused with real days
-pf_backend: numpy           # validated against pandapower to 1e-8 (tests/test_feeder.py)
+pf_backend: numpy           # validated against pandapower to 1e-8 (tests/test_revision.py)
 renewable_share: 0.0
 wind_fraction: 0.0
 wind_variability: 0.0

@@ -88,3 +88,10 @@ backups/
 docs/video/*.mp4
 docs/video/*.stills/
 docs/video/sheets/
+
+# generated pages, binary drafts and presentation material: kept locally, not in the repository
+/test.html
+/GovGridMARL - 12-Month Research Journey.html
+/*.docx
+docs/status/*.html
+docs/video/

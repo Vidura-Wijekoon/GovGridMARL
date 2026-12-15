@@ -1,6 +1,6 @@
 # Why the fixed timetable beat the learners (10 December 2026)
 
-Status: proposal for the supervisor. Not reviewed, not committed. Validation split only; the
+Status: proposal for the supervisor. Not reviewed. Validation split only; the
 locked test split was not touched.
 
 The revision of 9 December (`data_and_stack_revision.md`) left one question open. On 36 real

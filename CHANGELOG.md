@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/); versioning is SemVer.
 
-## [Unreleased] - 2026-12-09 (data and stack revision after the examiner-style review; not committed)
+## [Unreleased] - 2026-12-09 (data and stack revision after the examiner-style review)
 ### Added
 - `scripts/build_lcl_daily.py` -> `data/processed/lcl_daily.npz`: every London household on every
   day (5,566 x 485 x 48), tariff arm, income group, 2013 price signal.
