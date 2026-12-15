@@ -1,6 +1,6 @@
 # GovGridMARL — current stage
 
-**Snapshot:** 3 Dec 2026 · repo v0.7.0, Month 8 tasks 1–5 on top · work planned to 9 Jan 2027 is done
+**Snapshot:** 10 Dec 2026 · repo v0.7.0, Month 8 tasks 1–5 on top · plus an uncommitted data and stack revision (section 1a) · work planned to 9 Jan 2027 is done
 
 **Thesis:** *Privacy-Preserving Multi-Agent Reinforcement Learning for Demand Response in Smart Grids* · W.M.K.G.V.B. Wijekoon (MSC/DSA/250) · Supervisor Dr. Akila Wijethunga · Co-supervisor Dr. Anuradha Ariyaratne · University of Sri Jayewardenepura
 
@@ -17,6 +17,70 @@
 | P5 Submission | May 2027 | Not started. |
 
 Progress on the 180-task plan: 107 tasks done (Months 1–5, 13 of Month 6, 14 of Month 7, 5 of Month 8).
+
+## 1a. Data and stack revision (9 Dec 2026, not committed, not reviewed by the supervisor)
+
+Made after the examiner-style critique video. Full record: `docs/reports/data_and_stack_revision.md`. Video: `docs/video/GovGridMARL_revision.mp4`. Status page: `python scripts/revision_dashboard.py`.
+
+**What changed.** The London data is now used as real days (5,566 households × 485 days × 48 half-hours), split by household and by day, with a locked test split. A second real dataset (Ausgrid, Australia) was added. The test network is the IEEE 33-bus distribution feeder, where homes are about 70 % of the load. A perfect-foresight optimum with a proven bound and a fixed-timetable baseline were added. The software stack did not change.
+
+**New results** (feeder, 36 London validation days, homes never used in training, 3 seeds, 200,000 steps).
+
+| Controller | Peak cut % | Share of optimum | Low-voltage half-hours per day |
+|---|---|---|---|
+| No control | 0.0 | | 6.6 |
+| Rule + shield | 7.1 | 48 % | 1.6 |
+| IPPO + shield | 9.1 | 62 % | 1.8 |
+| MAPPO + shield | 9.1 | 62 % | 1.6 |
+| MAPPO-Lagrangian + shield | 9.3 | 63 % | 1.5 |
+| **Fixed timetable** | **12.4** | **84 %** | **0.9** |
+| Best plan, peak only | 14.7 | 100 % | 2.6 |
+| Best plan, voltage first | 14.1 | 96 % | 0.3 |
+
+* **The 15 % target is at the physical ceiling.** The proven upper bound on these days is 14.9 %.
+* **On London days the learners lose to a fixed timetable** on 35 or 36 of the 36 days. They beat the rule in the worst case (never a higher peak; the rule raises it on 5 of 36 days).
+* **No clear benefit from the shared critic or the safety constraint** over independent learners with a shield.
+* **Measured flexibility:** London households cut about 5 % under a price signal, almost equally in every income group. Australian hot-water circuits carry about 25 % of the energy. The assumed 15 / 25 / 35 % pattern is not supported. With behavioural flexibility the ceiling falls to 6.9 %.
+* **Old results against the optimum:** on the 14-bus setting the learners reached 15.5 % where 21.8 % was possible, and 11.5 % on London homes where 15.8 % was possible.
+* **Australian homes, no retraining** (22 validation days, 62 households): the London-trained learners reach 10.7 to 11.1 %, again 62 % of the optimum (17.7 %). The timetable reaches 8.5 % there and the learners beat it on 15 to 17 of 22 days. The sample is small, so this needs confirmation.
+
+**The test split has not been opened.** It needs `--final` and is meant for one final table.
+
+**Why the timetable won (10 Dec, `docs/reports/timetable_gap.md`).** The December reward pays for lowering the squared load in every half-hour; the metric counts only the day's peak. Scored on their own reward the learners beat the timetable (2.33 against 1.38) while cutting the peak less. They act in all 48 half-hours and only 37 % of their curtailment falls in the peak window.
+
+| Controller | London, 36 days | Share of optimum | Low-voltage half-hours per day | Australia, 22 days |
+|---|---|---|---|---|
+| MAPPO + shield, December reward | 9.1 % | 62 % | 1.6 | 10.9 % |
+| MAPPO + shield, peak term only | 8.0 % | 54 % | 2.1 | 10.2 % |
+| **MAPPO + shield, daily-peak reward** | **11.9 %** | **81 %** | **0.5** | **13.1 %** |
+| **Same, one network per agent** | **12.5 %** | **85 %** | **0.5** | 12.2 % |
+| Fixed timetable | 12.4 % | 84 % | 0.9 | 8.5 % |
+
+* **The gap was the goal, not the learning.** A reward equal to the fall of the daily peak (`peak_form: runmax`) closes 86 % of the gap to the timetable in London and beats it on 21 of 22 Australian days.
+* **Three times the training changes nothing** (9.2 % against 9.1 %). **One network per agent changes nothing under the old reward** (9.1 %), but adds 0.6 points under the daily-peak reward: that learner is level with the timetable in London (p = 0.77) with fewer low-voltage half-hours. It transfers less well to Australia than the shared network.
+* 18 training runs: six variants, three seeds, 200,000 steps (600,000 for longer training).
+* **Consequence:** Months 4 to 8 used the squared-load reward. Their method comparisons should be repeated with the daily-peak reward.
+* The daily-peak reward was chosen after looking at the validation days, so 11.9 % is not an untouched estimate. The test split is still locked.
+
+## 1b. Evidence on the corrected setting (10 Dec, `docs/reports/december_evidence.md`)
+
+64 training runs with the daily-peak reward; ten seeds for the four main learners; four sets of days with unseen homes, two of them never used for any choice. Not committed, not reviewed.
+
+| Controller | London validation (36 days) | London weekends (14, fresh) | London, other winter (39, fresh) | Australia (66 days) |
+|---|---|---|---|---|
+| Best plan | 14.7 % | 15.8 % | 15.5 % | 16.9 % |
+| **IPPO + shield** (10 seeds) | **12.8 %** (87 %) | **13.6 %** (86 %) | **13.4 %** (86 %) | **12.4 %** (73 %) |
+| MAPPO, one network per agent (10) | 12.4 % | 13.2 % | 13.0 % | 11.7 % |
+| MAPPO, shared network (10) | 11.9 % | 13.1 % | 12.3 % | 12.2 % |
+| Constrained MAPPO, voltage (10) | 10.3 % | 10.7 % | 11.0 % | 11.5 % |
+| Fixed timetable | 12.4 % | 13.6 % | 13.0 % | 7.4 % |
+
+* **Ten seeds and fresh days confirm the headline.** Seed means of IPPO: 12.7 to 12.9 %. Share of the optimum is 86 to 87 % on all three London sets.
+* **Independent learners are best on every set.** The shared critic costs about one point on London weekdays.
+* **Level with the timetable in London, +5.0 points in Australia** (61 of 66 days).
+* **Did not carry over:** the voltage constraint lowers the peak cut by 1.6 points and raises the low-voltage half-hours by 0.5 per day; federated learning costs 2.3 points and privacy at ε = 1 another 1.3 with unstable seeds (no public pre-training tried); explanation fidelity at five groups is 74 to 78 %, below the 90 % target.
+* **Fairness holds without a fairness term** (Jain 0.94 to 0.96; the term changes nothing).
+* Still open: one feeder, one family of learners (all PPO variants), assumed flexible share, 62 Australian households.
 
 ## 2. Privacy results (Month 7)
 
@@ -74,11 +138,12 @@ Real London households: zero violations, 11.5 % peak cut. Learned constraints do
 
 ## 6. What is running right now
 
-Nothing. 152 training runs are logged, 42 of them from Month 7. 78 automated tests pass. Lint is clean.
+No training. The local status page (`scripts/revision_dashboard.py`) may still be serving on port 8765. 152 training runs are logged up to Month 8; the 9 feeder runs are in `results/runs_feeder` (no MLflow tracking). 89 automated tests pass (10 Dec). Lint is clean.
 
 ## 7. Next steps, in order
 
-1. **Supervisor meeting 5** with the Phase-2 gate sign-off and the privacy questions in section 8.
+0. **Revision follow-up (section 1a):** the timetable gap is explained (wrong reward). Next: repeat the shared-critic, constraint, fairness and privacy comparisons with the daily-peak reward; a small cost on curtailed energy; then a learner from another family and ten seeds. Plan to the progress presentation in the first week of January: `docs/video/GovGridMARL_progress_critique.mp4`.
+1. **Supervisor meeting 5** with the Phase-2 gate sign-off, the privacy questions in section 8, and the revision in section 1a.
 2. **Month 8, tasks 6–10:** wording of the explanation templates, a real-time explainer based on KernelSHAP, latency numbers, explanations repeated on all seeds, fidelity for non-default decisions.
 3. **One privacy ablation worth doing:** a shared network without the household-id and income-group inputs, since these are what an unprotected update leaks.
 4. **Month 9 in February:** audit log with 100 % decision coverage, runtime guardrail, Annex IV mapping.
@@ -89,6 +154,9 @@ Nothing. 152 training runs are logged, 42 of them from Month 7. 78 automated tes
 * **Privacy unit.** Is ε = 1 per household-day the reading of the proposal's target, given a cumulative ε of 21 over training?
 * **Group-based control.** Is direct use of the income group by the controller acceptable? It is what produces the fairness result.
 * **Fidelity reading.** All decisions (94 %, met) or non-default decisions (87 %, missed)?
+* **Headline controller.** IPPO with the comfort shield and the daily-peak reward is best on all four day sets. Adopt it, and report the constraint, privacy and explanation results on the feeder as negative findings?
+* **Reward.** Adopt the daily-peak reward as the standard, and re-run the Month 4 to 8 comparisons with it? Shared network (transfers) or one network per agent (best at home)?
+* **Revision of 9 December.** Accept the feeder with real days as the reference setting? Report results as a share of the optimum instead of against 15 %? Which flexibility scenario is the headline? All of this is a proposal until the supervisor has seen it.
 * **Still open from November:** fairness basis, the IITCEE 2026 competing claim, the AI Act date in the proposal, blank outcomes of meetings 3 and 4, households per agent, machine settings.
 
 ## 9. Honest limits of this session
@@ -99,6 +167,7 @@ Nothing. 152 training runs are logged, 42 of them from Month 7. 78 automated tes
 * The simulator has no occupancy variable. The occupancy attack in the plan was replaced by membership, re-identification and group inference.
 * `test.html` was rebuilt but not viewed in a browser.
 * Nothing was pushed. Commits and the tag are local.
+* The revision of 9 December is not committed. Its learners have three seeds and 200,000 steps, and all numbers are from validation days.
 
 ## 10. Where to look
 
@@ -106,6 +175,9 @@ Nothing. 152 training runs are logged, 42 of them from Month 7. 78 automated tes
 |---|---|
 | Plan and status by month | `docs/roadmap.md`, `GovGridMARL - 12-Month Research Journey.html` |
 | Change history | `CHANGELOG.md` |
+| Data and stack revision | `docs/reports/data_and_stack_revision.md`, `docs/evaluation_protocol.md` §8, `data/README.md` |
+| Status page | `python scripts/revision_dashboard.py` |
+| Grid replay (every controller on real days) | same server, `http://127.0.0.1:8765/grid`; or `results/grid_replay.html` |
 | Privacy chapter | `docs/thesis/06_privacy.md` |
 | Explainability report | `docs/reports/explainability_results.md` |
 | Monthly logs | `docs/logs/month7_log.md`, `docs/logs/month8_log.md` |

@@ -1,0 +1,46 @@
+# IEEE 33-bus radial distribution feeder with real London households (December 2026 revision).
+#
+# Why: on IEEE-14 the homes are 8 % of the load and no network limit ever depends on the
+# agents. Here the homes are the larger part of the load of a 12.66 kV feeder, the evening
+# peak pulls the far-end voltage below the limit, and curtailment (and *where* it happens)
+# decides whether the limit holds. 32 agents, one per load bus; cluster size follows the
+# nominal bus load. Half-hourly steps, real calendar days (Low Carbon London, Std arm),
+# separate households and days for training, validation and the locked test.
+name: feeder33
+_target_: govgrid_envs.make_env
+case: feeder33
+n_households: 32
+horizon: 48                 # half-hourly, the resolution of the smart-meter data
+homes_per_agent: 100        # ignored when residential_mw is set
+residential_mw: 1.9         # coincident residential peak of the mean winter weekday (MW); see docs/reports/data_and_stack_revision.md
+background_factor: 0.20     # non-residential load: 20 % of the nominal bus loads
+slack_vm: 1.0               # substation voltage (pu), as in the Baran & Wu case
+n_levels: 5
+max_curtail: 0.6
+rebound: 0.5
+rebound_steps: 4            # 2 hours at half-hourly steps
+v_min: 0.95
+v_max: 1.05
+max_loading: 1.0
+rating_factor: 1.5          # x envelope of the daily operating range
+day_variability: 0.0        # unused with real days
+pf_backend: numpy           # validated against pandapower to 1e-8 (tests/test_feeder.py)
+renewable_share: 0.0
+wind_fraction: 0.0
+wind_variability: 0.0
+use_power_flow: true
+data:
+  source: lcl_daily         # lcl_daily | ausgrid | synthetic
+  path: null
+  population: 0             # cluster draw; fixed across training seeds
+  split: train              # train | val | test (test is locked: final table only)
+  cluster_size: 40
+  flex_shares: null         # null = group defaults; or {low: .., mid: .., high: ..}
+reward_mode: difference
+peak_form: quadratic        # quadratic (per-step squared load) | runmax (the daily peak itself)
+fairness_form: jain
+fairness_basis: fraction    # relative burden B_i/F_i (the Phase-2 gate basis)
+fairness_target: 0.85
+fairness_target_basis: fraction
+contingency: null
+comfort_scale: 1.0

@@ -52,3 +52,25 @@ python experiments/train.py env.data.source=redd   env.data.path=data/raw/redd/l
 ```
 
 Missing files raise `FileNotFoundError` with these instructions; there is no silent fallback to synthetic data.
+
+## 6. Status and changes, 9 December 2026
+
+Full audit: `docs/reports/data_and_stack_revision.md`. In short:
+
+* **Low Carbon London is now used day by day.** `scripts/build_lcl_daily.py` writes every household
+  and every day (1 Nov 2012 to 28 Feb 2014, 48 half-hours) to `data/processed/lcl_daily.npz`;
+  `load_lcl_daily` builds clusters of real households on real calendar days with separate households
+  and days for training, validation and test. The earlier `lcl` source (one mean winter weekday per
+  household, synthetic day-to-day variation) is kept for the Month 6 and 7 results.
+* **Ausgrid solar homes added** as a second real source (Australia; consumption, controlled hot-water
+  load, solar): `scripts/build_ausgrid_dataset.py`, `load_ausgrid`.
+* **The flexible share is now compared with measurements** (`scripts/analyse_real_flexibility.py`,
+  `data/processed/real_flexibility.json`): the price response of the London time-of-use arm by income
+  group and the controlled-load share of the Ausgrid homes. The 15 / 25 / 35 % row of the table in
+  section 4 is an assumption; the measured values are flatter across groups.
+* REDD and UK-DALE were never downloaded and are not needed.
+
+```bash
+python experiments/train.py +experiment=feeder_real agent.action_mask=true run_tag=mask
+python experiments/feeder_benchmark.py --split val --runs results/runs_feeder
+```

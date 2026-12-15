@@ -1,0 +1,34 @@
+# IEEE-14 residential demand-response environment (m2-t7 .. m2-t13)
+name: ieee14
+_target_: govgrid_envs.make_env
+case: ieee14
+n_households: 14
+horizon: 24                 # hourly steps
+homes_per_agent: 2000       # homes per cluster agent -> MW-scale loads
+n_levels: 5                 # curtailment levels 0 .. 4
+max_curtail: 0.6            # top level curtails 60 % of flexible load
+rebound: 0.5                # share of curtailed energy that returns ...
+rebound_steps: 2            # ... over the next 2 steps
+v_min: 0.95
+v_max: 1.10                 # case14 gens legitimately hold 1.09 pu (m1-t14)
+max_loading: 1.0
+rating_factor: 1.5          # synthetic thermal ratings (case14 ships without)
+background_factor: 1.0
+day_variability: 0.10
+pf_backend: auto            # lightsim | pandapower | auto
+# energy-share scenario (generation mix): share of nominal daily system energy from renewables
+renewable_share: 0.0        # 0 = Phase-1 baseline; sweep 0.2 .. 0.8 for the energy-share analysis
+wind_fraction: 0.5          # split of renewable energy: wind farm at B2 vs rooftop PV at load buses
+wind_variability: 0.25      # log-normal day-to-day wind scale
+use_power_flow: true
+data:
+  source: synthetic         # synthetic | lcl (Low Carbon London, real) | ukdale | redd
+  path: null                # data/raw/ukdale or data/raw/redd
+  population: null          # dataset seed; null = training seed (legacy). Set to fix the households across seeds (m6-t4)
+reward_mode: difference     # difference | team | individual (see GridMARLEnv docstring)
+fairness_form: jain         # jain (shared 1-Jain) | gap (own positive deviation)  (m4-t3)
+fairness_basis: kwh         # kwh (protocol Jain over B_i) | fraction (B_i / F_i)
+fairness_target: 0.85       # Jain target used by the fairness constraint cost (m5-t10)
+fairness_target_basis: fraction   # gate basis: relative burden B_i/F_i (amendment of 2026-10-20, see acceptance_thresholds.md)
+contingency: null           # N-1 study (m5-t12): index of a line taken out of service
+comfort_scale: 1.0          # multiplies the group comfort tolerances (m6-t5 sensitivity)

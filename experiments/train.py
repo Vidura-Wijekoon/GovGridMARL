@@ -42,9 +42,24 @@ def build_env_fn(cfg: DictConfig):
     dataset = None
     population = data.get("population")
     if data.get("source", "synthetic") != "synthetic":
+        extra = {
+            k: data[k]
+            for k in ("split", "cluster_size", "flex_shares", "day_kind", "days_of")
+            if data.get(k) is not None
+        }
         dataset = load_dataset(
-            data["source"], n, h, seed if population is None else int(population), data.get("path")
+            data["source"],
+            n,
+            h,
+            seed if population is None else int(population),
+            data.get("path"),
+            **extra,
         )
+        # the raw archive (every household on every day, ~260 MB) is cached by the loader;
+        # training only needs the cluster profiles built from it, so release it here
+        from govgridmarl.data import loaders
+
+        loaders._npz.cache_clear()
     elif population is not None:
         # m6-t4: household population decoupled from the training seed (protocol section 7)
         from govgridmarl.data import generate_profiles

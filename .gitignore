@@ -14,8 +14,9 @@ dist/
 # ---- Virtual envs ----
 .venv/
 venv/
-env/
+/env/
 ENV/
+# (anchored: a bare 'env/' also ignored configs/env/, so the Hydra env configs were never tracked)
 .conda/
 
 # ---- Testing / coverage ----
@@ -82,3 +83,8 @@ docs/thesis/build/
 # paper builds and local backups (m6-t12 / m6-t14)
 docs/papers/build/
 backups/
+
+# narrated research video: build outputs (source is docs/video/build_deck.py)
+docs/video/*.mp4
+docs/video/*.stills/
+docs/video/sheets/

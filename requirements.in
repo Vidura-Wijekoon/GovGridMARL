@@ -13,7 +13,9 @@ gymnasium==1.3.0
 # --- Power-systems simulation ---
 grid2op==1.12.4
 pandapower==3.4.0
-lightsim2grid==0.13.1          # fast C++ backend for Grid2Op
+lightsim2grid==0.13.1          # OPTIONAL fast backend. Not used for any result since Dec 2026: it does not
+                               # reproduce pandapower on IEEE-118 and is blocked by Application Control on the
+                               # thesis laptop. The built-in NumPy Newton-Raphson is the validated solver.
 
 # --- Governance stack: explainability ---
 shap==0.49.1
@@ -31,7 +33,8 @@ tensorboard
 # --- Scientific base / IO / viz ---
 numpy
 pandas
-scipy
+scipy                          # also the MILP solver (HiGHS) of govgridmarl.baselines
+openpyxl                       # reads the Low Carbon London tariff table (Tariffs.xlsx)
 matplotlib
 seaborn
 pyyaml

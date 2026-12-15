@@ -3,6 +3,59 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/); versioning is SemVer.
 
+## [Unreleased] - 2026-12-09 (data and stack revision after the examiner-style review; not committed)
+### Added
+- `scripts/build_lcl_daily.py` -> `data/processed/lcl_daily.npz`: every London household on every
+  day (5,566 x 485 x 48), tariff arm, income group, 2013 price signal.
+- `scripts/build_ausgrid_dataset.py` -> `ausgrid_daily.npz`: 300 Australian homes with general use,
+  switched hot-water circuit and solar. `scripts/analyse_real_flexibility.py` -> `real_flexibility.json`.
+- Loaders `load_lcl_daily`, `load_ausgrid`, `household_split`; fixed train / validation / test split by
+  household and by day; the test split is locked (`feeder_benchmark.py` needs `--final`).
+- Case `feeder33` (IEEE 33-bus feeder) in `ieee14.py` and `GridMARLEnv`; `residential_mw`, `slack_vm`,
+  homes-per-agent vector, real-day replay; `configs/env/feeder33.yaml`, `configs/experiment/feeder_real.yaml`.
+- `govgridmarl.baselines`: perfect-foresight optimum with a proven bound (`optimal_plan`), best fixed
+  timetable (`fixed_schedule`), voltage sensitivities, plan replay.
+- `evaluation.stats`: `iqm`, `bootstrap_ci`, `holm`, `zero_event_upper_bound`.
+- Grid replay (10 Dec): `experiments/grid_replay.py` records sampled validation days half-hour by
+  half-hour for every controller (bus voltages, load, each agent's curtailment level) to
+  `results/grid_replay/`; `scripts/grid_replay_page.py` writes `results/grid_replay.html`, also served
+  at `/grid` by the status page. Video of the evidence batch: `docs/video/GovGridMARL_evidence.mp4`.
+- Experiments `feeder_benchmark.py`, `feeder_summary.py`, `optimal_bound.py`, `flex_scenarios.py`;
+  `scripts/run_revision_feeder.sh`; `scripts/revision_dashboard.py` (local status page).
+- `tests/test_revision.py` (10 tests); `docs/reports/data_and_stack_revision.md`;
+  `docs/evaluation_protocol.md` section 8; fourth video `docs/video/GovGridMARL_revision.mp4`.
+- 10 Dec: `GridMARLEnv(peak_form="runmax")`: reward equal to the fall of the daily peak, with an exact
+  per-agent difference reward (tested); `experiments/timetable_gap.py`, `timetable_gap_figure.py`,
+  `scripts/run_timetable_gap.sh`; `docs/reports/timetable_gap.md`. `feeder_benchmark.py --stride,
+  --checkpoint`. `.gitignore`: `env/` anchored to the root (it was hiding `configs/env/`).
+- 10 Dec, evidence batch: `scripts/run_december_plan.sh` (64 runs), `scripts/evaluate_december_plan.sh`,
+  `docs/reports/december_evidence.md`; loaders take `day_kind` (weekend days) and `days_of` (day window of
+  another split; the test window stays with the test homes); `feeder_summary.py` reports seed spread.
+### Changed
+- `experiments/train.py` releases the raw data archive after building the dataset (0.3 GB per run).
+- `requirements.in`: LightSim2Grid marked optional; `openpyxl` added. `data/README.md` rewritten.
+### Validated (feeder, 36 London validation days, homes never used for training, 3 seeds, 200k steps)
+- Proven upper bound of the peak cut 14.9 %; best plan found 14.7 %; fixed timetable 12.4 %;
+  MAPPO-Lagrangian 9.3 %, IPPO 9.1 %, MAPPO 9.1 % (all with the comfort shield); rule + shield 7.1 %.
+- Low-voltage half-hours per day: no control 6.6, learners 1.5 to 1.8, timetable 0.9, voltage-first plan 0.3.
+- Measured flexibility: London price response -5.4 % (low 4.7, middle 6.1, high 5.3); Australian
+  hot-water circuit 24.8 % of energy (22 / 24 / 27 % by size). Behavioural scenario: ceiling 6.9 %.
+- Original 14-bus setting against the optimum: 21.8 % possible (learners 15.5 %); London mean-day
+  clusters 15.8 % possible (learners 11.5 %).
+- Ausgrid transfer (22 validation days, London-trained policies, no retraining): learners 10.7 to
+  11.1 % (62 % of the 17.7 % optimum), fixed timetable 8.5 %, rule + shield 8.8 %.
+- 10 Dec, why the timetable won: on their own reward the December learners score 2.33, the timetable
+  1.38. MAPPO + shield with the daily-peak reward: 11.9 % on London validation days (81 % of the
+  optimum, 0.55 low-voltage half-hours per day) and 13.1 % on Ausgrid days; peak term only: 8.0 %;
+  600k steps: 9.2 %; one network per agent: 9.1 % (old reward), 12.5 % (daily-peak reward, 12.2 % on
+  Ausgrid); no discounting: 12.0 %.
+- 10 Dec, ten seeds on four day sets (London validation / weekends / other winter / Ausgrid 66 days):
+  IPPO 12.8 / 13.6 / 13.4 / 12.4 %, MAPPO shared 11.9 / 13.1 / 12.3 / 12.2 %, MAPPO per-agent
+  12.4 / 13.2 / 13.0 / 11.7 %, constrained MAPPO 10.3 / 10.7 / 11.0 / 11.5 %, timetable 12.4 / 13.6 /
+  13.0 / 7.4 %. Federated 10.6 %, federated + DP at eps 1 9.3 % (centralised 12.9 %). Explanation
+  fidelity at 5 groups 74 to 78 %.
+- 89 tests pass (10 Dec); feeder solver within 2.5e-9 p.u. of pandapower.
+
 ## [0.8.0-dev] - 2026-12-03 (Month 8, tasks 1-5 - explainability, done ahead of schedule)
 ### Added
 - `govgridmarl.explainability.ShapExplainer`: exact grouped Shapley values of the actor over 15 named

@@ -107,7 +107,16 @@ def _load_case_cached(case: str):
         return pn.case14()
     if case == "ieee118":
         return pn.case118()  # ~10 s JSON parse: cached, callers get a deep copy
-    raise ValueError(f"unsupported case {case!r}; choose 'ieee14' or 'ieee118'")
+    if case == "feeder33":
+        # IEEE 33-bus radial distribution feeder (Baran & Wu 1989), 12.66 kV, 32 load buses,
+        # 3.715 MW + 2.3 Mvar nominal. The five normally-open tie switches are removed so the
+        # network is the radial operating configuration (and every remaining line is in service).
+        import pandapower as pp
+
+        net = pn.case33bw()
+        pp.drop_lines(net, net.line.index[~net.line.in_service.astype(bool)].tolist())
+        return net
+    raise ValueError(f"unsupported case {case!r}; choose 'ieee14', 'ieee118' or 'feeder33'")
 
 
 @functools.lru_cache(maxsize=4)
@@ -134,6 +143,8 @@ def default_wind_bus(case: str = "ieee14") -> int:
     if case == "ieee14":
         return WIND_BUS
     net = load_case(case)
+    if len(net.gen) == 0:  # distribution feeder: no generators, park the (unused) unit at the slack
+        return int(net.ext_grid.bus.iloc[0])
     return int(net.gen.bus[net.gen.p_mw.idxmax()])
 
 
@@ -246,7 +257,8 @@ class PFResult:
 
     @property
     def max_loading(self) -> float:
-        return float(max(self.line_loading.max(), self.trafo_loading.max()))
+        tr = float(self.trafo_loading.max()) if len(self.trafo_loading) else 0.0
+        return float(max(self.line_loading.max(), tr))
 
 
 class Ieee14PowerFlow:
@@ -271,11 +283,14 @@ class Ieee14PowerFlow:
         case: str = "ieee14",
         rating_floor: float | None = None,
         nominal_household_mw: np.ndarray | None = None,
+        slack_vm: float | None = None,
     ):
         import pandapower as pp
 
         self.case = case
         self.net = load_case(case)
+        if slack_vm is not None:  # substation / slack voltage set-point (pu)
+            self.net.ext_grid["vm_pu"] = float(slack_vm)
         if rating_floor is None:  # IEEE-14 keeps the Phase-1 ratings; larger cases use the floor
             rating_floor = 0.0 if case == "ieee14" else 0.5
         self.background_ids = list(self.net.load.index)
@@ -317,7 +332,8 @@ class Ieee14PowerFlow:
             for v in np.unique(vn):
                 m = vn == v
                 i_env[m] = np.maximum(i_env[m], rating_floor * np.median(i_env[m]))
-            s_env = np.maximum(s_env, max(1.0, rating_floor * float(np.median(s_env))))
+            if len(s_env):
+                s_env = np.maximum(s_env, max(1.0, rating_floor * float(np.median(s_env))))
             self.net.line["max_i_ka"] = np.maximum(i_env, 1e-3) * rating_factor
             trafo_rating = s_env * rating_factor
         self.household_buses = self.net.load.loc[self.household_ids, "bus"].astype(int).tolist()
@@ -385,7 +401,7 @@ class Ieee14PowerFlow:
         self._np_f = ppci["branch"][:, 0].real.astype(int)
         self._np_t = ppci["branch"][:, 1].real.astype(int)
         l0, l1 = net._pd2ppc_lookups["branch"]["line"]
-        t0, t1 = net._pd2ppc_lookups["branch"]["trafo"]
+        t0, t1 = net._pd2ppc_lookups["branch"].get("trafo", (l1, l1))
         self._np_line, self._np_trafo = slice(l0, l1), slice(t0, t1)
         self._np_ref = np.asarray(ppci["ref"], dtype=int)
         self._np_pv = np.asarray(ppci["pv"], dtype=int)

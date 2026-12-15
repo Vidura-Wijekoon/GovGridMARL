@@ -1,0 +1,18 @@
+# @package _global_
+# December 2026 revision: 33-bus distribution feeder, real London days, half-hourly steps.
+#   python experiments/train.py +experiment=feeder_real agent.action_mask=true seed=0 run_tag=mask
+#   python experiments/train.py +experiment=feeder_real agent=mappo_lagrangian agent.action_mask=true \
+#       'agent.constraints=[voltage,loading]' seed=0 run_tag=gridmask      # shield for comfort, Lagrangian for the network
+#   python experiments/train.py +experiment=feeder_real agent=ippo agent.action_mask=true seed=0 run_tag=mask
+# Evaluate on held-out homes and days:  python experiments/feeder_benchmark.py --split val --runs results/runs_feeder
+defaults:
+  - override /env: feeder33
+  - override /agent: mappo
+  - override /reward: safety
+run_root: results/runs_feeder
+train:
+  total_timesteps: 300_000
+  n_steps: 192              # 4 real days per environment per update
+  eval_every: 10
+tracking:
+  backend: none

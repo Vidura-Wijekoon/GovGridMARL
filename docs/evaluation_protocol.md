@@ -71,3 +71,21 @@ The synthetic household population is generated from the **training seed** (`Gri
 * `experiments/pareto.py` and `experiments/evaluate_phase2.py` evaluate each policy on its own population (3 seeds = 3 populations); fixed policies (no control, rule-based DR) are run on all three populations and averaged.
 * The population-42 result is kept as the explicit scenario `transfer_pop42` in `evaluate_phase2.py` (generalisation to unseen households).
 * Population 0 is the hardest of the three (no-control-relative peak reduction ≈ 12.5 % for every learner vs ≈ 15 % on populations 1 and 2); the Phase-1 figure of 15.5 % was a population-42 number. The Phase-1 tables are regenerated on the training populations in the Month-6 consolidation (m6-t6) — the Phase-1 gate (convergence, beats the rule-based reference) is unaffected because the rule-based policy is evaluated on the same population.
+
+## 8. Real-data protocol on the distribution feeder (added 2026-12-09, logged per §0 rule)
+
+Sections 1 to 7 stay as they are for the results of Months 3 to 8. They have two weaknesses that an
+external review of the project raised: policies are judged on the population they were trained on,
+and the same 20 protocol days were looked at after every one of 152 runs. The protocol below applies
+to all work on `env=feeder33` and does not change any earlier number.
+
+| item | rule |
+|---|---|
+| Households | real, Low Carbon London, Std tariff arm. Split by `crc32(id) % 100`: below 60 train, below 80 validation, else test. A household is in exactly one split. |
+| Days | real winter weekdays (no 24 Dec to 2 Jan). Train 1 Nov 2012 to 28 Feb 2013, validation 1 Nov to 20 Dec 2013, test 6 Jan to 28 Feb 2014. |
+| What "held-out" means | validation and test use households **and** days the policy has never seen. |
+| Use of the splits | training on train; every design choice, tuning and comparison on validation; the test split is opened once for the final table (`experiments/feeder_benchmark.py --split test --final`). |
+| References on every day | no control; rule; rule behind the shield; best fixed timetable (optimised on training homes and days); perfect-foresight optimum for the peak (with the solver's bound); perfect-foresight optimum that first avoids under-voltage. |
+| Headline numbers | peak reduction as a share of the day's optimum as well as in percent; half-hours with under-voltage per day and share of days without any; comfort violations (must be 0). |
+| Aggregation over seeds | interquartile mean with a stratified bootstrap interval (`evaluation.stats.iqm`, `bootstrap_ci`), Holm-adjusted p-values for families of comparisons, and for "zero violations" the upper confidence limit `zero_event_upper_bound(n)`. Ten seeds for any number in the abstract. |
+| Second population | Ausgrid homes (Australia) with the same household split; southern winter weekdays. Used for transfer only; its income group is a consumption-tercile proxy. |

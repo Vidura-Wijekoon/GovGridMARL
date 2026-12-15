@@ -86,6 +86,12 @@ class LoadDataset:
     dt_hours: float
     meta: list[dict[str, Any]] = field(default_factory=list)
     source: str = "synthetic"
+    # Real-day datasets (LCL daily, Ausgrid): ``day_bank[i, d]`` is the measured profile of
+    # cluster i on calendar day ``day_labels[d]``; ``flex_frac[i, t]`` is the flexible share
+    # of the load at step t. ``base_kw`` is then the mean day (used for sizing only).
+    day_bank: np.ndarray | None = None
+    flex_frac: np.ndarray | None = None
+    day_labels: list[str] = field(default_factory=list)
 
     @property
     def n_households(self) -> int:

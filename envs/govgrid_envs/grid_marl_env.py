@@ -95,6 +95,7 @@ except ImportError:  # pragma: no cover
 
 
 DEFAULT_REWARD_WEIGHTS = {"peak": 1.0, "cost": 0.5, "comfort": 0.1, "fairness": 0.0, "safety": 0.0}
+RUNMAX_SCALE = 20.0  # peak_form="runmax": puts the episode return on the scale of the quadratic form
 
 
 class GridMARLEnv(ParallelEnv):
@@ -148,6 +149,12 @@ class GridMARLEnv(ParallelEnv):
     dataset:
         Optional pre-built :class:`LoadDataset` (e.g. from UK-DALE loaders).
     reward_mode:
+        (see below). ``peak_form`` selects the peak term of the shared objective:
+        ``"quadratic"`` (default, all results up to December 2026) rewards the fall of the
+        squared load at every step; ``"runmax"`` rewards the fall of the *running daily
+        maximum*, ``RUNMAX_SCALE * (rise of the uncontrolled running peak - rise of the
+        controlled running peak) / p_ref``, which sums over the day to exactly the reduction
+        of the daily peak (the quantity the peak-reduction metric and the fixed timetable use).
         ``"difference"`` (default): each agent gets its *difference reward*
         (marginal contribution to the shared efficiency objective, x N) plus
         its own comfort term — same optimum as the team objective, far less
@@ -192,15 +199,20 @@ class GridMARLEnv(ParallelEnv):
         fairness_target_basis: str = "fraction",
         comfort_scale: float = 1.0,
         contingency: int | None = None,
+        residential_mw: float | None = None,
+        slack_vm: float | None = None,
+        peak_form: str = "quadratic",
         render_mode: str | None = None,
     ) -> None:
-        if case not in ("ieee14", "ieee118"):
-            raise NotImplementedError("case must be 'ieee14' or 'ieee118' (m6-t1)")
+        if case not in ("ieee14", "ieee118", "feeder33"):
+            raise NotImplementedError("case must be 'ieee14', 'ieee118' or 'feeder33'")
         self.n_households = int(n_households)
         self.case = case
         self.horizon = int(horizon)
         self.seed_value = int(seed)
         self.homes_per_agent = int(homes_per_agent)
+        self.residential_mw = None if residential_mw is None else float(residential_mw)
+        self.slack_vm = None if slack_vm is None else float(slack_vm)
         self.n_levels = int(n_levels)
         self.max_curtail = float(max_curtail)
         self.rebound = float(rebound)
@@ -219,6 +231,9 @@ class GridMARLEnv(ParallelEnv):
         if reward_mode not in ("difference", "team", "individual"):
             raise ValueError("reward_mode must be 'difference', 'team' or 'individual'")
         self.reward_mode = reward_mode
+        if peak_form not in ("quadratic", "runmax"):
+            raise ValueError("peak_form must be 'quadratic' or 'runmax'")
+        self.peak_form = peak_form
         if fairness_form not in ("jain", "gap"):
             raise ValueError("fairness_form must be 'jain' or 'gap'")
         if fairness_basis not in ("kwh", "fraction"):
@@ -248,14 +263,24 @@ class GridMARLEnv(ParallelEnv):
         self.price = self.dataset.price
         self.pv = self.dataset.pv_kw
 
+        # homes represented by each agent --------------------------------------
+        # Default: the same number for every agent (Phases 1-3). With ``residential_mw`` the
+        # clusters are sized like a distribution feeder: the residential load at the
+        # coincident peak of the mean day is ``residential_mw`` in total, split over the
+        # agents in proportion to the nominal load of the bus they sit on.
+        self.homes = np.full(self.n_households, float(self.homes_per_agent))
+        if self.residential_mw is not None:
+            self.homes = self._feeder_homes()
+        self._uniform_homes = bool(np.allclose(self.homes, self.homes[0]))
+        self._w = self.homes / self.homes.sum()  # agent weights in the aggregate (sum to 1)
+        self._bank = getattr(self.dataset, "day_bank", None)  # (N, D, T) real days, or None
+        self._flex_frac = getattr(self.dataset, "flex_frac", None)
+        self._day = -1
+
         # normalisation references (per home, kW) -----------------------------
-        self._p_ref_home = float(self.dataset.base_kw.sum(axis=0).max() / self.n_households)
-        self._c_ref = float(
-            (self.dataset.base_kw.sum(axis=0) * self.price).sum()
-            * self.dt
-            / self.horizon
-            / self.n_households
-        )
+        agg_home = self._wmean(self.dataset.base_kw)  # (T,) homes-weighted mean kW per home
+        self._p_ref_home = float(agg_home.max())
+        self._c_ref = float((agg_home * self.price).sum() * self.dt / self.horizon)
 
         # power flow ---------------------------------------------------------
         self._pf = None
@@ -264,13 +289,14 @@ class GridMARLEnv(ParallelEnv):
 
             nominal = None
             if case != "ieee14":  # ratings sized with the clusters at their evening-peak load
-                nominal = self.dataset.base_kw.max(axis=1) * self.homes_per_agent / 1000.0
+                nominal = self.dataset.base_kw.max(axis=1) * self.homes / 1000.0
             self._pf = Ieee14PowerFlow(
                 self.n_households,
                 self.rating_factor,
                 backend=pf_backend,
                 case=case,
                 nominal_household_mw=nominal,
+                slack_vm=self.slack_vm,
             )
             self._pf.set_contingency(contingency)
             self._bg_shape = background_shape(self.horizon)
@@ -315,15 +341,31 @@ class GridMARLEnv(ParallelEnv):
             options.get("day_scale", np.exp(self._rng.normal(0.0, self.day_variability)))
         )
         noise = np.exp(self._rng.normal(0.0, 0.05, size=self.dataset.base_kw.shape))
-        self._base = self.dataset.base_kw * self._day_scale * noise  # kW/home
-        self._flex = np.minimum(self.dataset.flexible_kw * self._day_scale * noise, self._base)
+        if self._bank is not None:
+            # real calendar days: the load of every cluster is the measurement of one day of
+            # the active split; no synthetic day scale or noise is applied on top
+            d = options.get("day")
+            self._day = int(self._rng.integers(self._bank.shape[1]) if d is None else d)
+            self._day %= self._bank.shape[1]
+            self._day_scale = 1.0
+            self._base = np.array(self._bank[:, self._day, :], dtype=float)
+            self._flex = self._base * self._flex_frac
+        else:
+            self._base = self.dataset.base_kw * self._day_scale * noise  # kW/home
+            self._flex = np.minimum(
+                self.dataset.flexible_kw * self._day_scale * noise, self._base
+            )
         self._pending = np.zeros((self.n_households, self.horizon + self.rebound_steps + 1))
         self._burden = np.zeros(self.n_households)  # cumulative curtailed kWh/home
         self._flex_energy = np.zeros(self.n_households)  # cumulative flexible kWh/home
         self._prev_action = np.zeros(self.n_households)
+        self._run_max = 0.0  # running daily maximum of the controlled load (kW/home)
+        self._run_max_base = 0.0  # the same without control
+        self._run_max_cf = np.zeros(self.n_households)  # ... without agent i's own actions
         self._res_profile: list[float] = []
         self._baseline_profile: list[float] = []
         self._cost_total = 0.0
+        self._vm_min_day = 2.0
         self._violations = 0
         self._violations_by = dict.fromkeys(ALL_CONSTRAINTS, 0)
         self._last_pf = None
@@ -366,9 +408,10 @@ class GridMARLEnv(ParallelEnv):
         self._solve_grid(served)
         self._mix_log.append(dict(self._last_mix))
         g = self._last_grid
-        p_res_home = float(served.mean())  # kW per home (aggregate / n)
-        self._res_profile.append(float(served.sum() * self.homes_per_agent / 1000.0))  # MW
-        self._baseline_profile.append(float(base.sum() * self.homes_per_agent / 1000.0))
+        self._vm_min_day = min(self._vm_min_day, g["vm_min"])
+        p_res_home = float(self._wmean(served))  # kW per home (aggregate / all homes)
+        self._res_profile.append(float((served * self.homes).sum() / 1000.0))  # MW
+        self._baseline_profile.append(float((base * self.homes).sum() / 1000.0))
 
         # constraint costs (>= 0; 0 = satisfied), govgridmarl.safety (m5-t1/t2) ----
         cost_voltage = voltage_violation_cost([g["vm_min"], g["vm_max"]], self.v_min, self.v_max)
@@ -385,19 +428,29 @@ class GridMARLEnv(ParallelEnv):
         # (action-independent, so the optimal policy is unchanged, but the
         # large constant and the day-to-day demand variance drop out of the
         # learning signal). Do-nothing scores exactly 0.
-        p_base_home = float(base.mean())
+        p_base_home = float(self._wmean(base))
         pr, cr = self._p_ref_home, max(self._c_ref, 1e-9)
         price = float(self.price[t])
 
+        run_max = self._run_max
+        base_rise = max(p_base_home, self._run_max_base) - self._run_max_base
+        runmax = self.peak_form == "runmax"
+
         def g_team(p_mean: float) -> float:  # shared efficiency objective
+            if runmax:  # telescopes to the reduction of the daily peak
+                peak = RUNMAX_SCALE * (base_rise - (max(p_mean, run_max) - run_max)) / pr
+            else:
+                peak = (p_base_home / pr) ** 2 - (p_mean / pr) ** 2
             return (
-                self.w["peak"] * ((p_base_home / pr) ** 2 - (p_mean / pr) ** 2)
+                self.w["peak"] * peak
                 + self.w["cost"] * price * (p_base_home - p_mean) * self.dt / cr
             )
 
         team_eff = g_team(p_res_home)
+        self._run_max = max(run_max, p_res_home)
+        self._run_max_base = max(self._run_max_base, p_base_home)
         step_cost = float(price * p_res_home * self.dt)
-        self._cost_total += step_cost * self.n_households
+        self._cost_total += step_cost * self.homes.sum()  # currency, all homes
         disutility = frac**2 * (flex / np.maximum(base, 1e-9))  # convex, scaled by flex share
         comfort_term = -self.w["comfort"] * disutility * 10.0
         jain = jain_index(self._burden.tolist()) if self._burden.sum() > 0 else 1.0
@@ -416,7 +469,23 @@ class GridMARLEnv(ParallelEnv):
             # from i's credit signal (crucial with N=14 simultaneous learners)
             # while keeping the same optimum as the team objective.
             delta = served - base  # own deviation (kW/home); rebound counts against you
-            eff = np.array([n * (team_eff - g_team(p_res_home - d / n)) for d in delta])
+            if runmax:
+                # the daily peak depends on the whole day, so the counterfactual "without
+                # agent i" needs its own running maximum: the credits of a day then sum to
+                # N * (daily peak without i's actions - daily peak), the exact difference
+                # reward of the daily-peak objective
+                p_cf = p_res_home - self._w * delta  # (N,) load of the average home without i
+                rise_cf = np.maximum(p_cf, self._run_max_cf) - self._run_max_cf
+                rise = max(p_res_home, run_max) - run_max
+                self._run_max_cf = np.maximum(self._run_max_cf, p_cf)
+                eff = n * (
+                    self.w["peak"] * RUNMAX_SCALE * (rise_cf - rise) / pr
+                    + self.w["cost"] * price * (p_cf - p_res_home) * self.dt / cr
+                )
+            else:
+                eff = np.array(
+                    [n * (team_eff - g_team(p_res_home - w * d)) for w, d in zip(self._w, delta)]
+                )
             rewards_vec = eff + fair_term + comfort_term + safety_term
         else:
             rewards_vec = team_eff + fair_term + comfort_term + safety_term
@@ -531,6 +600,30 @@ class GridMARLEnv(ParallelEnv):
         ok[:, 0] = True
         return ok
 
+    def _wmean(self, x: np.ndarray) -> np.ndarray | float:
+        """Homes-weighted mean over agents (axis 0): the load of the average home."""
+        if self._uniform_homes:
+            return x.mean(axis=0)
+        return np.tensordot(self._w, x, axes=(0, 0))
+
+    def _feeder_homes(self) -> np.ndarray:
+        """Homes per agent so that the mean-day coincident residential peak is ``residential_mw``.
+
+        The total is split over agents in proportion to the nominal load of their bus (several
+        agents on one bus share it equally), so large buses host large clusters, as on a feeder.
+        """
+        from govgrid_envs.ieee14 import household_bus_map, load_case
+
+        net = load_case(self.case)
+        p_bus = net.load.groupby("bus").p_mw.sum()
+        buses = household_bus_map(self.n_households, self.case)
+        count = {b: buses.count(b) for b in set(buses)}
+        share = np.array([p_bus[b] / count[b] for b in buses], dtype=float)
+        share = share / share.sum()
+        t_peak = int((self.dataset.base_kw * share[:, None]).sum(axis=0).argmax())
+        kw_home = np.maximum(self.dataset.base_kw[:, t_peak], 1e-6)
+        return self.residential_mw * 1000.0 * share / kw_home
+
     def _jain_frac(self) -> float:
         fr = burden_fraction(self._burden, self._flex_energy)
         return float(jain_index(fr.tolist())) if fr.sum() > 0 else 1.0
@@ -552,13 +645,13 @@ class GridMARLEnv(ParallelEnv):
     def _solve_grid(self, served_kw_home: np.ndarray) -> None:
         if self._pf is None:
             self._last_grid = {"vm_min": 1.0, "vm_max": 1.0, "loading_max": 0.0, "converged": True}
-            res_mw = float(served_kw_home.sum() * self.homes_per_agent / 1000.0)
+            res_mw = float((served_kw_home * self.homes).sum() / 1000.0)
             self._last_mix = {
                 k: 0.0 for k in ("pv_mw", "wind_mw", "ext_grid_mw", "losses_mw", "surplus_mw")
             }
             self._last_mix.update({"load_mw": res_mw, "res_mw": res_mw, "conv_mw": res_mw})
             return
-        p_mw = served_kw_home * self.homes_per_agent / 1000.0
+        p_mw = served_kw_home * self.homes / 1000.0
         t = min(self._t, self.horizon - 1)
         bg = self.background_factor * self._bg_shape[t]
         pv_mw, wind_mw = self.renewable_injection(t)
@@ -601,9 +694,9 @@ class GridMARLEnv(ParallelEnv):
         else:
             vm_bus = np.ones(n)
         agg = (
-            float(self._served.mean() / self._p_ref_home)
+            float(self._wmean(self._served) / self._p_ref_home)
             if self._t > 0
-            else float(self._base[:, 0].mean() / self._p_ref_home)
+            else float(self._wmean(self._base[:, 0]) / self._p_ref_home)
         )
         mat = np.zeros((n, self._obs_dim), dtype=np.float64)
         mat[:, 0] = np.sin(2 * np.pi * t / self.horizon)
@@ -657,7 +750,7 @@ class GridMARLEnv(ParallelEnv):
             "base_peak_mw": float(base.max()) if base.size else 0.0,
             "energy_res_mwh": float(res.sum() * self.dt),
             "energy_base_mwh": float(base.sum() * self.dt),
-            "cost_total": float(self._cost_total * self.homes_per_agent),  # currency (all homes)
+            "cost_total": float(self._cost_total),  # currency (all homes)
             "jain_index": float(jain_index(burdens)) if sum(burdens) > 0 else 1.0,
             "violations": int(self._violations),
             "violation_rate": float(self._violations / max(1, self.horizon)),
@@ -670,6 +763,9 @@ class GridMARLEnv(ParallelEnv):
             "vulnerable_burden_ratio": fair["vulnerable_burden_ratio"],
             "vulnerable_share_of_burden": fair["vulnerable_share_of_burden"],
             "day_scale": self._day_scale,
+            "day": self._day,
+            "vm_min_day": float(self._vm_min_day),
+            "voltage_violation_hours": int(self._violations_by["voltage"]),
             **self.energy_share_summary(),
         }
 
@@ -682,7 +778,7 @@ class GridMARLEnv(ParallelEnv):
         bg_p = self._pf.background_p if self._pf is not None else np.zeros(1)
         bg_bus_p = np.asarray(bg_p, dtype=float)
         e_bg = float(bg_bus_p.sum() * self._bg_shape.sum() * self.dt)
-        e_res = float(self.dataset.base_kw.sum() * self.homes_per_agent / 1000.0 * self.dt)
+        e_res = float((self.dataset.base_kw.sum(axis=1) * self.homes).sum() / 1000.0 * self.dt)
         self._e_nominal_mwh = e_bg + e_res
         e_ren = self.renewable_share * self._e_nominal_mwh
         e_wind, e_pv = self.wind_fraction * e_ren, (1.0 - self.wind_fraction) * e_ren
@@ -696,7 +792,7 @@ class GridMARLEnv(ParallelEnv):
         # PV split over load buses in proportion to nominal bus load (rooftop share)
         if self._pf is not None and bg_bus_p.size == len(self._pf.load_buses):
             res_by_bus = np.zeros(len(self._pf.load_buses))
-            mean_home_kw = self.dataset.base_kw.mean(axis=1) * self.homes_per_agent / 1000.0
+            mean_home_kw = self.dataset.base_kw.mean(axis=1) * self.homes / 1000.0
             for i, b in enumerate(self.household_buses):
                 res_by_bus[self._pf.load_buses.index(b)] += mean_home_kw[i]
             w = bg_bus_p * self._bg_shape.mean() + res_by_bus

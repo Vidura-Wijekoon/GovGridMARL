@@ -1,0 +1,36 @@
+# IEEE-118 scale test (m6-t1 / m6-t2): 60 household-cluster agents on pandapower case118.
+# Clusters are attached weakest-bus-first (load_bus_priority); ratings = 1.5 x nominal flow
+# with a 0.5 x median floor per voltage level; the built-in NumPy Newton-Raphson solves it
+# in ~2 ms. 6,000 homes per agent keeps the residential share at ~7 % of the 4,242 MW system.
+name: ieee118
+_target_: govgrid_envs.make_env
+case: ieee118
+n_households: 60
+horizon: 24
+homes_per_agent: 6000
+n_levels: 5
+max_curtail: 0.6
+rebound: 0.5
+rebound_steps: 2
+v_min: 0.94
+v_max: 1.10
+max_loading: 1.0
+rating_factor: 1.1          # x envelope of the daily operating range (nominal max loading ~0.9)
+background_factor: 1.0
+day_variability: 0.10
+pf_backend: auto
+renewable_share: 0.0
+wind_fraction: 0.5
+wind_variability: 0.25
+use_power_flow: true
+data:
+  source: synthetic
+  path: null
+  population: null
+reward_mode: difference
+fairness_form: jain
+fairness_basis: kwh
+fairness_target: 0.85
+fairness_target_basis: fraction
+comfort_scale: 1.0
+contingency: null

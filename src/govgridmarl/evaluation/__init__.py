@@ -8,7 +8,16 @@ from govgridmarl.evaluation.pareto import (
     non_dominated,
     pareto_front,
 )
-from govgridmarl.evaluation.stats import auc, ci95, cliffs_delta, welch
+from govgridmarl.evaluation.stats import (
+    auc,
+    bootstrap_ci,
+    ci95,
+    cliffs_delta,
+    holm,
+    iqm,
+    welch,
+    zero_event_upper_bound,
+)
 from govgridmarl.evaluation.targets import PHASE2_TARGETS, TargetCheck, check_targets
 
 __all__ = [
@@ -26,4 +35,8 @@ __all__ = [
     "cliffs_delta",
     "welch",
     "auc",
+    "iqm",
+    "bootstrap_ci",
+    "holm",
+    "zero_event_upper_bound",
 ]
